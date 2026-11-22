@@ -1154,3 +1154,192 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   font-family: var(--theme-font-heading) !important;
 }
 
+/* Density mode styles */
+.theme-density--compact .portfolio-site,
+.portfolio-site.theme-density--compact {
+  --section-gap: 1.5rem !important;
+}
+
+.theme-density--compact .portfolio-site section,
+.portfolio-site.theme-density--compact section,
+.theme-density--compact .portfolio-site [class*="-section"],
+.portfolio-site.theme-density--compact [class*="-section"] {
+  margin-bottom: 2rem !important;
+}
+
+.theme-density--compact .portfolio-site [class*="-card"],
+.portfolio-site.theme-density--compact [class*="-card"],
+.theme-density--compact .portfolio-site [class*="-project"],
+.portfolio-site.theme-density--compact [class*="-project"] {
+  padding: 1rem !important;
+  margin-bottom: 0.75rem !important;
+}
+
+/* Click-to-Edit Inspector Mode */
+.inspector-mode--active {
+  cursor: crosshair;
+}
+
+.inspector-mode--active section,
+.inspector-mode--active article,
+.inspector-mode--active header,
+.inspector-mode--active footer,
+.inspector-mode--active [class*="-hero"],
+.inspector-mode--active [class*="-about"],
+.inspector-mode--active [class*="-skills"],
+.inspector-mode--active [class*="-card"],
+.inspector-mode--active [class*="-project"],
+.inspector-mode--active [class*="-education"] {
+  position: relative;
+  transition: outline 0.15s ease, background-color 0.15s ease;
+  cursor: pointer !important;
+}
+
+.inspector-mode--active section:hover,
+.inspector-mode--active article:hover,
+.inspector-mode--active header:hover,
+.inspector-mode--active footer:hover,
+.inspector-mode--active [class*="-card"]:hover,
+.inspector-mode--active [class*="-project"]:hover {
+  outline: 2px dashed #2b593f !important;
+  outline-offset: 4px;
+  background-color: rgba(43, 89, 63, 0.035) !important;
+}
+
+/* Print and PDF Export Styles */
+@media print {
+  @page {
+    margin: 1.5cm;
+    size: auto;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+    font-size: 10.5pt !important;
+    line-height: 1.5 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Hide studio editing chrome, controls, badges, and modals */
+  .studio-bar,
+  .studio-pane--edit,
+  .mobile-switch,
+  .preview-frame-header,
+  .project-case-study-trigger,
+  .case-study-drawer-overlay,
+  .case-study-drawer,
+  .analytics-drawer-overlay,
+  .analytics-drawer,
+  .export-modal-backdrop,
+  .add-row,
+  .remove-button,
+  .portfolio-mode-toggle,
+  .theme-customizer-toolbar,
+  button,
+  .no-print {
+    display: none !important;
+  }
+
+  /* Expand preview canvas to full print width */
+  .studio,
+  .studio-body,
+  .studio-pane--preview,
+  .preview-canvas,
+  .preview-frame,
+  .portfolio-site {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  /* Clean contrast for text and headings */
+  h1, h2, h3, h4, strong {
+    color: #000000 !important;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  p, span, li, dt, dd {
+    color: #222222 !important;
+  }
+
+  a {
+    color: #111111 !important;
+    text-decoration: none !important;
+  }
+
+  /* Avoid awkward page break splits across cards and blockquotes */
+  article,
+  [class*="-card"],
+  [class*="-project"],
+  .core-editorial-project,
+  .core-project-feature,
+  .core-project-card,
+  .core-recommendation-card,
+  blockquote {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    border-color: #d6d9cf !important;
+    background: #ffffff !important;
+  }
+
+  /* Executive 1-Page Summary Mode */
+  body.print-mode--summary .portfolio-site,
+  .print-mode--summary .portfolio-site {
+    font-size: 8.5pt !important;
+    line-height: 1.3 !important;
+  }
+
+  body.print-mode--summary h1,
+  .print-mode--summary h1 {
+    font-size: 15pt !important;
+    margin-bottom: 3pt !important;
+  }
+
+  body.print-mode--summary h2,
+  .print-mode--summary h2 {
+    font-size: 11pt !important;
+    margin-top: 5pt !important;
+    margin-bottom: 2pt !important;
+  }
+
+  body.print-mode--summary h3,
+  .print-mode--summary h3 {
+    font-size: 9.5pt !important;
+    margin-top: 3pt !important;
+    margin-bottom: 1pt !important;
+  }
+
+  body.print-mode--summary .core-project-feature-art,
+  body.print-mode--summary .core-editorial-project-art,
+  body.print-mode--summary [class*="-art"],
+  body.print-mode--summary .blueprint-hero-drawing,
+  body.print-mode--summary .blueprint-project-diagram,
+  .print-mode--summary [class*="-art"] {
+    display: none !important;
+  }
+
+  body.print-mode--summary p,
+  .print-mode--summary p {
+    margin-bottom: 3pt !important;
+  }
+
+  body.print-mode--summary [class*="-project"],
+  body.print-mode--summary article,
+  .print-mode--summary article {
+    margin-bottom: 5pt !important;
+    padding: 3pt 0 !important;
+  }
+}
+

@@ -93,10 +93,12 @@ export const ProfileDocumentSchema = z.object({
 export const COLOR_MODES = ['light', 'dark', 'system'] as const;
 export const ACCENT_TONES = ['default', 'evergreen', 'terracotta', 'ocean', 'lavender', 'slate', 'amber'] as const;
 export const FONT_PAIRINGS = ['default', 'editorial-serif', 'modern-sans', 'technical-mono'] as const;
+export const DENSITY_MODES = ['comfortable', 'compact'] as const;
 
 export type ColorMode = (typeof COLOR_MODES)[number];
 export type AccentTone = (typeof ACCENT_TONES)[number];
 export type FontPairing = (typeof FONT_PAIRINGS)[number];
+export type DensityMode = (typeof DENSITY_MODES)[number];
 
 export const DesignConfigSchema = z.object({
   templateId: z.enum(TEMPLATE_IDS),
@@ -106,6 +108,10 @@ export const DesignConfigSchema = z.object({
   colorMode: z.enum(COLOR_MODES).optional(),
   accentTone: z.enum(ACCENT_TONES).optional(),
   fontPairing: z.enum(FONT_PAIRINGS).optional(),
+  density: z.enum(DENSITY_MODES).optional(),
+  customAccentHex: z.string().max(30).optional(),
+  socialTitle: z.string().max(120).optional(),
+  socialDescription: z.string().max(240).optional(),
 });
 
 import { PortfolioConfigSchema, type PortfolioConfig } from './portfolio-mode';

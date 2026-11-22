@@ -34,6 +34,44 @@ test('DesignConfigSchema: validates customizer fields with full backward compati
     accentTone: 'neon-pink-invalid',
   });
   assert.equal(invalidTone.success, false);
+
+  // 4. Social share metadata parses cleanly
+  const socialParsed = DesignConfigSchema.safeParse({
+    ...defaultDesign,
+    socialTitle: 'Varshan | Senior Systems Engineer',
+    socialDescription: 'Building high-performance distributed systems and developer tooling.',
+  });
+  assert.equal(socialParsed.success, true);
+  if (socialParsed.success) {
+    assert.equal(socialParsed.data.socialTitle, 'Varshan | Senior Systems Engineer');
+    assert.equal(socialParsed.data.socialDescription, 'Building high-performance distributed systems and developer tooling.');
+  }
+
+  // 5. Social title exceeding 120 chars fails
+  const tooLongTitle = DesignConfigSchema.safeParse({
+    ...defaultDesign,
+    socialTitle: 'A'.repeat(121),
+  });
+  assert.equal(tooLongTitle.success, false);
+
+  // 6. Social description exceeding 240 chars fails
+  const tooLongDesc = DesignConfigSchema.safeParse({
+    ...defaultDesign,
+    socialDescription: 'D'.repeat(241),
+  });
+  assert.equal(tooLongDesc.success, false);
+
+  // 7. Density and custom accent hex validation
+  const densityParsed = DesignConfigSchema.safeParse({
+    ...defaultDesign,
+    density: 'compact',
+    customAccentHex: '#ff4500',
+  });
+  assert.equal(densityParsed.success, true);
+  if (densityParsed.success) {
+    assert.equal(densityParsed.data.density, 'compact');
+    assert.equal(densityParsed.data.customAccentHex, '#ff4500');
+  }
 });
 
 test('getCustomizerTheme: maps design options to CSS classes and CSS custom variables', () => {
@@ -42,6 +80,7 @@ test('getCustomizerTheme: maps design options to CSS classes and CSS custom vari
   // 1. Default settings produce clean theme
   const defaultTheme = getCustomizerTheme(baseDesign);
   assert.equal(defaultTheme.className.includes('theme-mode--dark'), false);
+  assert.equal(defaultTheme.className.includes('theme-density--comfortable'), true);
 
   // 2. Dark mode sets dark class and color variables
   const darkTheme = getCustomizerTheme({
@@ -59,7 +98,23 @@ test('getCustomizerTheme: maps design options to CSS classes and CSS custom vari
   });
   assert.equal((accentTheme.style as Record<string, string>)['--theme-accent'], ACCENT_PRESETS.ocean.primary);
 
-  // 4. Typography pairing injection
+  // 4. Custom Accent Hex override takes precedence
+  const customHexTheme = getCustomizerTheme({
+    ...baseDesign,
+    accentTone: 'ocean',
+    customAccentHex: '#9933cc',
+  });
+  assert.equal((customHexTheme.style as Record<string, string>)['--theme-accent'], '#9933cc');
+
+  // 5. Compact density mode applies compact class and variables
+  const compactTheme = getCustomizerTheme({
+    ...baseDesign,
+    density: 'compact',
+  });
+  assert.equal(compactTheme.className.includes('theme-density--compact'), true);
+  assert.equal((compactTheme.style as Record<string, string>)['--theme-density-spacing'], '0.75rem');
+
+  // 6. Typography pairing injection
   const typographyTheme = getCustomizerTheme({
     ...baseDesign,
     fontPairing: 'technical-mono',

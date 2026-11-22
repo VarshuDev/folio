@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import type { DesignConfig, ColorMode, AccentTone, FontPairing } from '@/lib/profile-schema';
+import type { DesignConfig, ColorMode, AccentTone, FontPairing, DensityMode } from '@/lib/profile-schema';
 
 export interface ThemeCustomizerVariables {
   className: string;
@@ -30,6 +30,7 @@ export function getCustomizerTheme(design: DesignConfig): ThemeCustomizerVariabl
   const colorMode = design.colorMode || 'light';
   const accent = design.accentTone && design.accentTone !== 'default' ? ACCENT_PRESETS[design.accentTone] : null;
   const font = design.fontPairing || 'default';
+  const density = design.density || 'comfortable';
 
   if (colorMode === 'dark') {
     classNames.push('theme-mode--dark');
@@ -43,10 +44,30 @@ export function getCustomizerTheme(design: DesignConfig): ThemeCustomizerVariabl
     classNames.push('theme-mode--light');
   }
 
+  // Preset accent tone
   if (accent) {
     customStyles['--theme-accent'] = accent.primary;
     customStyles['--theme-accent-light'] = accent.light;
     customStyles['--theme-accent-hover'] = accent.hover;
+  }
+
+  // Custom hex accent override
+  if (design.customAccentHex && design.customAccentHex.trim()) {
+    const hex = design.customAccentHex.trim();
+    customStyles['--theme-accent'] = hex;
+    customStyles['--theme-accent-light'] = hex.startsWith('#') ? `${hex}1f` : hex;
+    customStyles['--theme-accent-hover'] = hex;
+  }
+
+  // Density mode
+  if (density === 'compact') {
+    classNames.push('theme-density--compact');
+    customStyles['--theme-density-spacing'] = '0.75rem';
+    customStyles['--theme-density-gap'] = '1rem';
+  } else {
+    classNames.push('theme-density--comfortable');
+    customStyles['--theme-density-spacing'] = '1.5rem';
+    customStyles['--theme-density-gap'] = '2rem';
   }
 
   if (font === 'editorial-serif') {

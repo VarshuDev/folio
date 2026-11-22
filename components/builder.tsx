@@ -6,6 +6,8 @@ import { Icon } from '@/components/icon';
 import { PortfolioPreview } from '@/components/portfolio-preview';
 import { AdvancedWorkspace } from '@/components/advanced/advanced-workspace';
 import { CaseStudyDrawer } from '@/components/case-study-drawer';
+import { AnalyticsDrawer } from '@/components/analytics-drawer';
+import { SocialPreviewCard } from '@/components/social-preview-card';
 import { GitHubStatsBadge } from '@/components/github-stats-badge';
 import type { User } from '@supabase/supabase-js';
 import {
@@ -149,6 +151,7 @@ export function Builder({
   const [templateSearch, setTemplateSearch] = useState('');
   const [expandedCaseStudyId, setExpandedCaseStudyId] = useState<string | null>(null);
   const [previewCaseStudyProject, setPreviewCaseStudyProject] = useState<Project | null>(null);
+  const [isAnalyticsOpen, setIsAnalyticsOpen] = useState(false);
   const [takeawayDrafts, setTakeawayDrafts] = useState<Record<string, string>>({});
   const progress = Math.round(((step + 1) / STEP_LABELS.length) * 100);
 
@@ -780,16 +783,46 @@ export function Builder({
           </div>
 
           <div style={{ marginBottom: '1.1rem' }}>
+            <span className="field-label" style={{ marginBottom: '0.4rem', display: 'block' }}>Content density</span>
+            <div style={{ display: 'inline-flex', padding: '3px', background: '#eceae2', borderRadius: '8px', gap: '3px' }}>
+              {(['comfortable', 'compact'] as const).map((densityMode) => {
+                const active = (design.density || 'comfortable') === densityMode;
+                return (
+                  <button
+                    type="button"
+                    key={densityMode}
+                    onClick={() => setDesign((current) => ({ ...current, density: densityMode }))}
+                    style={{
+                      padding: '0.35rem 0.8rem',
+                      borderRadius: '6px',
+                      border: 'none',
+                      background: active ? '#fff' : 'transparent',
+                      color: active ? '#252d29' : '#69736d',
+                      fontWeight: active ? 600 : 500,
+                      fontSize: '0.8rem',
+                      boxShadow: active ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                      cursor: 'pointer',
+                      textTransform: 'capitalize',
+                    }}
+                  >
+                    {densityMode === 'comfortable' ? 'Comfortable' : 'Compact'}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div style={{ marginBottom: '1.1rem' }}>
             <span className="field-label" style={{ marginBottom: '0.4rem', display: 'block' }}>Accent tone</span>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
               {(Object.keys(ACCENT_PRESETS) as AccentTone[]).map((tone) => {
                 const preset = ACCENT_PRESETS[tone];
-                const active = (design.accentTone || 'default') === tone;
+                const active = (design.accentTone || 'default') === tone && !design.customAccentHex;
                 return (
                   <button
                     type="button"
                     key={tone}
-                    onClick={() => setDesign((current) => ({ ...current, accentTone: tone }))}
+                    onClick={() => setDesign((current) => ({ ...current, accentTone: tone, customAccentHex: undefined }))}
                     title={preset.label}
                     style={{
                       display: 'inline-flex',
@@ -810,6 +843,36 @@ export function Builder({
                   </button>
                 );
               })}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.5rem' }}>
+              <span style={{ fontSize: '0.75rem', color: '#69736d' }}>Or custom hex:</span>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', background: '#fff', border: '1px solid #d6d9cf', borderRadius: '6px', padding: '0.15rem 0.4rem' }}>
+                <input
+                  type="color"
+                  aria-label="Pick custom accent color"
+                  value={design.customAccentHex && design.customAccentHex.startsWith('#') ? design.customAccentHex : '#355d48'}
+                  onChange={(e) => setDesign((current) => ({ ...current, customAccentHex: e.target.value }))}
+                  style={{ width: '18px', height: '18px', border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
+                />
+                <input
+                  type="text"
+                  maxLength={9}
+                  placeholder="#355d48"
+                  aria-label="Custom hex code"
+                  value={design.customAccentHex || ''}
+                  onChange={(e) => setDesign((current) => ({ ...current, customAccentHex: e.target.value }))}
+                  style={{ border: 'none', background: 'transparent', width: '65px', fontSize: '0.75rem', fontFamily: 'monospace', outline: 'none', color: '#252d29' }}
+                />
+              </div>
+              {design.customAccentHex && (
+                <button
+                  type="button"
+                  onClick={() => setDesign((current) => ({ ...current, customAccentHex: undefined }))}
+                  style={{ fontSize: '0.72rem', color: '#88918a', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}
+                >
+                  Clear
+                </button>
+              )}
             </div>
           </div>
 
@@ -847,6 +910,50 @@ export function Builder({
           const index = design.sectionOrder.indexOf(key);
           return <div className="visibility-row" key={key}><span>{item.label}</span><div className="visibility-actions"><button type="button" className="order-button" aria-label={`Move ${item.label} up`} disabled={index === 0} onClick={() => moveSection(key, -1)}>↑</button><button type="button" className="order-button" aria-label={`Move ${item.label} down`} disabled={index === design.sectionOrder.length - 1} onClick={() => moveSection(key, 1)}>↓</button><button type="button" className={`toggle ${design.visibleSections[key] ? 'on' : ''}`} role="switch" aria-checked={design.visibleSections[key]} aria-label={`Show ${item.label}`} onClick={() => toggleSection(key)} /></div></div>;
         })}</div><div className="field-help" id="visibility-order-help">Empty sections stay hidden automatically. Use the arrows to change their order.</div></div>
+        <div className="section-divider" />
+        <div className="field">
+          <div className="picker-heading">
+            <div>
+              <span className="eyebrow">SOCIAL &amp; SHARING</span>
+              <strong>Social Share &amp; OpenGraph Card</strong>
+            </div>
+            <span>Customize previews for LinkedIn, X &amp; WhatsApp</span>
+          </div>
+
+          <div style={{ marginBottom: '1rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+              <label htmlFor="social-title-input" className="field-label" style={{ margin: 0 }}>Social card title <span className="optional">optional</span></label>
+              <span style={{ fontSize: '0.72rem', color: '#88918a' }}>{(design.socialTitle || '').length}/120</span>
+            </div>
+            <input
+              id="social-title-input"
+              type="text"
+              maxLength={120}
+              value={design.socialTitle || ''}
+              placeholder={profile.basics.name ? `${profile.basics.name} — ${profile.basics.role || 'Portfolio'}` : 'e.g. Alex Morgan — Systems Engineer'}
+              onChange={(e) => setDesign((current) => ({ ...current, socialTitle: e.target.value }))}
+              style={{ width: '100%' }}
+            />
+          </div>
+
+          <div style={{ marginBottom: '1.25rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+              <label htmlFor="social-desc-input" className="field-label" style={{ margin: 0 }}>Social card description <span className="optional">optional</span></label>
+              <span style={{ fontSize: '0.72rem', color: '#88918a' }}>{(design.socialDescription || '').length}/240</span>
+            </div>
+            <textarea
+              id="social-desc-input"
+              rows={2}
+              maxLength={240}
+              value={design.socialDescription || ''}
+              placeholder="e.g. Selected works in distributed systems, developer tooling, and user experience."
+              onChange={(e) => setDesign((current) => ({ ...current, socialDescription: e.target.value }))}
+              style={{ width: '100%', resize: 'vertical' }}
+            />
+          </div>
+
+          <SocialPreviewCard design={design} profile={profile} slug={publishedSlug} />
+        </div>
         <div className="helper-box"><span className="helper-mark"><Icon name="eye" size={12} /></span><span><strong>Look at the preview as you choose.</strong> Your page updates here with your details.</span></div>
       </div>
     </>;
@@ -889,6 +996,16 @@ export function Builder({
           ) : (
             <button className="button subtle small" type="button" onClick={onSignIn} aria-label="Sign in">Sign in</button>
           )}
+          {isPublished && publishedSlug && (
+            <button
+              className="button subtle small"
+              type="button"
+              title="View live visitor analytics"
+              onClick={() => setIsAnalyticsOpen(true)}
+            >
+              <span aria-hidden="true">📈</span> Insights
+            </button>
+          )}
           <button
             className="button subtle small"
             type="button"
@@ -921,6 +1038,14 @@ export function Builder({
             }}
           >
             Resume (PDF)
+          </button>
+          <button
+            className="button subtle small"
+            type="button"
+            title="Print or Save portfolio as a PDF"
+            onClick={() => window.print()}
+          >
+            <span aria-hidden="true">🖨️</span> Print
           </button>
           <button className="button subtle small" type="button" onClick={onSaveExit}>Save &amp; exit</button>
           {portfolioConfig.mode === 'advanced' ? (
@@ -982,7 +1107,13 @@ export function Builder({
                 </button>
               </div>
             </section>
-            <PortfolioPreview profile={profile} design={design} viewport={viewport} onViewportChange={setViewport} />
+            <PortfolioPreview
+              profile={profile}
+              design={design}
+              viewport={viewport}
+              onViewportChange={setViewport}
+              onNavigateStep={moveStep}
+            />
           </>
         )}
       </main>
@@ -990,6 +1121,12 @@ export function Builder({
         project={previewCaseStudyProject}
         isOpen={Boolean(previewCaseStudyProject)}
         onClose={() => setPreviewCaseStudyProject(null)}
+      />
+      <AnalyticsDrawer
+        isOpen={isAnalyticsOpen}
+        onClose={() => setIsAnalyticsOpen(false)}
+        slug={publishedSlug}
+        isPublished={isPublished}
       />
     </div>
   );
