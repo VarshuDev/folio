@@ -94,6 +94,24 @@ test('generateStandalonePortfolioHtml produces self-contained HTML and strips pr
 
   // Security invariant: zero script tags injection
   assert.equal(html.includes('<script'), false);
+
+  // Print invariant: includes print media stylesheet
+  assert.ok(html.includes('@media print'));
+  assert.ok(html.includes('break-inside: avoid'));
+
+  // Custom design features in standalone export
+  const customizedDesign = {
+    ...design,
+    colorMode: 'dark' as const,
+    customAccentHex: '#ff3366',
+    socialTitle: 'Alex Rivera — Systems Architect Portfolio',
+    socialDescription: 'Showcasing distributed systems and high-throughput engines.',
+  };
+  const customHtml = generateStandalonePortfolioHtml(profile, customizedDesign, 'alex-rivera');
+  assert.ok(customHtml.includes('<title>Alex Rivera — Systems Architect Portfolio</title>'));
+  assert.ok(customHtml.includes('content="Showcasing distributed systems and high-throughput engines."'));
+  assert.ok(customHtml.includes('--accent: #ff3366;'));
+  assert.ok(customHtml.includes('--bg: #141715;'));
 });
 
 test('exportSimplePortfolio exports both standalone HTML and static ZIP bundles', () => {

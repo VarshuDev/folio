@@ -23,6 +23,23 @@ export const FONT_PRESETS: Record<FontPairing, { label: string; description: str
   'technical-mono': { label: 'Technical Mono', description: 'Code-inspired monospaced precision' },
 };
 
+export function normalizeHexColor(rawHex?: string | null): string | null {
+  if (!rawHex) return null;
+  let hex = rawHex.trim();
+  if (!hex) return null;
+  if (!hex.startsWith('#')) {
+    hex = `#${hex}`;
+  }
+  // Expand 3-digit hex #rgb to 6-digit #rrggbb
+  if (/^#[0-9a-fA-F]{3}$/.test(hex)) {
+    return `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`.toLowerCase();
+  }
+  if (/^#[0-9a-fA-F]{6}$/.test(hex)) {
+    return hex.toLowerCase();
+  }
+  return hex;
+}
+
 export function getCustomizerTheme(design: DesignConfig): ThemeCustomizerVariables {
   const customStyles: Record<string, string> = {};
   const classNames: string[] = [];
@@ -53,10 +70,12 @@ export function getCustomizerTheme(design: DesignConfig): ThemeCustomizerVariabl
 
   // Custom hex accent override
   if (design.customAccentHex && design.customAccentHex.trim()) {
-    const hex = design.customAccentHex.trim();
-    customStyles['--theme-accent'] = hex;
-    customStyles['--theme-accent-light'] = hex.startsWith('#') ? `${hex}1f` : hex;
-    customStyles['--theme-accent-hover'] = hex;
+    const normalized = normalizeHexColor(design.customAccentHex);
+    if (normalized) {
+      customStyles['--theme-accent'] = normalized;
+      customStyles['--theme-accent-light'] = /^#[0-9a-fA-F]{6}$/.test(normalized) ? `${normalized}1f` : normalized;
+      customStyles['--theme-accent-hover'] = normalized;
+    }
   }
 
   // Density mode

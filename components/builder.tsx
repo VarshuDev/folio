@@ -850,7 +850,7 @@ export function Builder({
                 <input
                   type="color"
                   aria-label="Pick custom accent color"
-                  value={design.customAccentHex && design.customAccentHex.startsWith('#') ? design.customAccentHex : '#355d48'}
+                  value={design.customAccentHex && /^#[0-9a-fA-F]{6}$/.test(design.customAccentHex) ? design.customAccentHex.toLowerCase() : '#355d48'}
                   onChange={(e) => setDesign((current) => ({ ...current, customAccentHex: e.target.value }))}
                   style={{ width: '18px', height: '18px', border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
                 />
@@ -1043,7 +1043,10 @@ export function Builder({
             className="button subtle small"
             type="button"
             title="Print or Save portfolio as a PDF"
-            onClick={() => window.print()}
+            onClick={() => {
+              document.body.classList.remove('print-mode--summary');
+              window.print();
+            }}
           >
             <span aria-hidden="true">🖨️</span> Print
           </button>

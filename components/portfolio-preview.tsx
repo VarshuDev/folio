@@ -25,7 +25,12 @@ export function PortfolioPreview({
   const isCore = CORE_TEMPLATE_IDS.includes(design.templateId);
 
   const handlePreviewClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!inspectorActive || !onNavigateStep) return;
+    if (!inspectorActive) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!onNavigateStep) return;
 
     const target = e.target as HTMLElement;
     const sectionEl = target.closest(
@@ -33,11 +38,14 @@ export function PortfolioPreview({
     );
 
     if (sectionEl) {
-      e.preventDefault();
-      e.stopPropagation();
-
       const text = (sectionEl.textContent || '').toLowerCase();
-      const classList = sectionEl.className.toLowerCase();
+      const rawClasses =
+        typeof sectionEl.className === 'string'
+          ? sectionEl.className
+          : sectionEl.className && typeof (sectionEl.className as { baseVal?: string }).baseVal === 'string'
+            ? (sectionEl.className as { baseVal: string }).baseVal
+            : '';
+      const classList = rawClasses.toLowerCase();
       const tagName = sectionEl.tagName.toLowerCase();
 
       let targetStep = 0; // Default: About you
@@ -55,6 +63,17 @@ export function PortfolioPreview({
 
       onNavigateStep(targetStep);
     }
+  };
+
+  const handlePrintSummary = () => {
+    document.body.classList.add('print-mode--summary');
+    const cleanup = () => {
+      document.body.classList.remove('print-mode--summary');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+    setTimeout(cleanup, 4000);
   };
 
   return (
@@ -118,11 +137,7 @@ export function PortfolioPreview({
               type="button"
               title="Print Executive 1-Page Summary Sheet"
               aria-label="Print Executive 1-Page Summary Sheet"
-              onClick={() => {
-                document.body.classList.add('print-mode--summary');
-                window.print();
-                setTimeout(() => document.body.classList.remove('print-mode--summary'), 1500);
-              }}
+              onClick={handlePrintSummary}
               style={{
                 borderLeft: '1px solid #e2ded4',
                 borderTop: 'none',

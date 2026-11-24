@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { getPublishingRepository } from '@/lib/publishing/repository';
+import { ACCENT_PRESETS, normalizeHexColor } from '@/lib/theme-customizer';
 
 export const runtime = 'nodejs';
 export const revalidate = 60;
@@ -20,13 +21,24 @@ export default async function OpenGraphImage({ params }: Props) {
   const publication = await repository.getPublicationBySlug(slug);
 
   const isAvailable = publication && publication.isPublic;
-  const name = isAvailable ? publication.profile.basics.name || 'Portfolio' : 'Portfolio';
-  const role = isAvailable ? publication.profile.basics.role || 'Creator & Builder' : 'Created with Folio';
+  const rawName = isAvailable ? publication.profile.basics.name || 'Portfolio' : 'Portfolio';
+  const customTitle = isAvailable ? publication.design?.socialTitle?.trim() : undefined;
+  const customDesc = isAvailable ? publication.design?.socialDescription?.trim() : undefined;
+
+  const name = customTitle || rawName;
+  const role = customDesc || (isAvailable ? publication.profile.basics.role || 'Creator & Builder' : 'Created with Folio');
   const location = isAvailable ? publication.profile.basics.location || '' : '';
   const skills = isAvailable && publication.profile.skills ? publication.profile.skills.slice(0, 4) : [];
 
+  const accentColor =
+    normalizeHexColor(publication?.design?.customAccentHex) ||
+    (publication?.design?.accentTone && publication.design.accentTone !== 'default'
+      ? ACCENT_PRESETS[publication.design.accentTone]?.primary
+      : '#365d4a') ||
+    '#365d4a';
+
   // Generate initials monogram
-  const initials = name
+  const initials = rawName
     .split(' ')
     .map((part) => part[0])
     .filter(Boolean)
@@ -70,7 +82,7 @@ export default async function OpenGraphImage({ params }: Props) {
                 width: '38px',
                 height: '38px',
                 borderRadius: '10px',
-                backgroundColor: '#365d4a',
+                backgroundColor: accentColor,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -112,7 +124,7 @@ export default async function OpenGraphImage({ params }: Props) {
                 width: '8px',
                 height: '8px',
                 borderRadius: '50%',
-                backgroundColor: '#365d4a',
+                backgroundColor: accentColor,
               }}
             />
             <span>PORTFOLIO SHOWCASE</span>
@@ -135,7 +147,7 @@ export default async function OpenGraphImage({ params }: Props) {
               width: '110px',
               height: '110px',
               borderRadius: '50%',
-              backgroundColor: '#365d4a',
+              backgroundColor: accentColor,
               border: '4px solid #ffffff',
               boxShadow: '0 8px 24px rgba(40, 55, 46, 0.12)',
               display: 'flex',

@@ -1,5 +1,6 @@
 import { createDefaultDesign, type ProfileDocument, type DesignConfig } from '@/lib/profile-schema';
 import { getTemplateMeta } from '@/lib/template-catalog';
+import { ACCENT_PRESETS, normalizeHexColor } from '@/lib/theme-customizer';
 
 function escapeHtml(str: string): string {
   return str
@@ -176,24 +177,58 @@ export function generateStandalonePortfolioHtml(
     }
   }
 
+  const isDarkMode = activeDesign.colorMode === 'dark';
+  const isCompact = activeDesign.density === 'compact';
+
+  const rawAccent =
+    activeDesign.customAccentHex ||
+    (activeDesign.accentTone && activeDesign.accentTone !== 'default'
+      ? ACCENT_PRESETS[activeDesign.accentTone]?.primary
+      : '#365d4a') ||
+    '#365d4a';
+  const accentColor = normalizeHexColor(rawAccent) || '#365d4a';
+  const accentSoft = /^#[0-9a-fA-F]{6}$/.test(accentColor)
+    ? (isDarkMode ? `${accentColor}28` : `${accentColor}18`)
+    : (isDarkMode ? '#1e3328' : '#e8efe9');
+
+  const pageTitle = activeDesign.socialTitle?.trim()
+    ? escapeHtml(activeDesign.socialTitle.trim())
+    : `${name}${role ? ` — ${role}` : ' — Portfolio'}`;
+
+  const pageDesc = activeDesign.socialDescription?.trim()
+    ? escapeHtml(activeDesign.socialDescription.trim())
+    : (role ? `${name} — ${role}` : `${name}'s portfolio`);
+
+  let fontHeading = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  if (activeDesign.fontPairing === 'editorial-serif') {
+    fontHeading = 'Georgia, Cambria, "Times New Roman", serif';
+  } else if (activeDesign.fontPairing === 'technical-mono') {
+    fontHeading = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+  }
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${name}${role ? ` — ${role}` : ' — Portfolio'}</title>
-  <meta name="description" content="${role ? `${name} — ${role}` : `${name}'s portfolio`}">
+  <title>${pageTitle}</title>
+  <meta name="description" content="${pageDesc}">
+  <meta property="og:title" content="${pageTitle}">
+  <meta property="og:description" content="${pageDesc}">
   <style>
     :root {
-      --bg: #f7f6f1;
-      --surface: #ffffff;
-      --ink: #252d29;
-      --muted: #59655c;
-      --line: #dfe5dc;
-      --accent: #365d4a;
-      --accent-soft: #e8efe9;
+      --bg: ${isDarkMode ? '#141715' : '#f7f6f1'};
+      --surface: ${isDarkMode ? '#1c211e' : '#ffffff'};
+      --ink: ${isDarkMode ? '#f4f6f4' : '#252d29'};
+      --muted: ${isDarkMode ? '#a2ada6' : '#59655c'};
+      --line: ${isDarkMode ? '#2d3530' : '#dfe5dc'};
+      --accent: ${accentColor};
+      --accent-soft: ${accentSoft};
       --radius: 10px;
       --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-heading: ${fontHeading};
+      --section-gap: ${isCompact ? '24px' : '44px'};
+      --card-pad: ${isCompact ? '14px 16px' : '20px'};
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -275,7 +310,7 @@ export function generateStandalonePortfolioHtml(
       color: var(--accent);
     }
     .section {
-      margin-bottom: 44px;
+      margin-bottom: var(--section-gap);
     }
     .section-title {
       font-size: 13px;
@@ -296,7 +331,7 @@ export function generateStandalonePortfolioHtml(
       background: var(--surface);
       border: 1px solid var(--line);
       border-radius: var(--radius);
-      padding: 20px;
+      padding: var(--card-pad);
     }
     .project-title {
       font-size: 18px;
@@ -438,6 +473,33 @@ export function generateStandalonePortfolioHtml(
     }
     footer a:hover {
       text-decoration: underline;
+    }
+    h1, h2, h3 {
+      font-family: var(--font-heading);
+    }
+    @media print {
+      @page {
+        margin: 1.5cm;
+        size: auto;
+      }
+      body {
+        background-color: #ffffff !important;
+        color: #111111 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .project-card, .rec-card, .edu-card {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+      a {
+        text-decoration: none !important;
+        color: #111111 !important;
+      }
+      footer {
+        display: none !important;
+      }
     }
   </style>
 </head>

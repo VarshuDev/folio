@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DesignConfigSchema, createDefaultDesign } from '@/lib/profile-schema';
-import { getCustomizerTheme, ACCENT_PRESETS, FONT_PRESETS } from '@/lib/theme-customizer';
+import { getCustomizerTheme, ACCENT_PRESETS, FONT_PRESETS, normalizeHexColor } from '@/lib/theme-customizer';
 
 test('DesignConfigSchema: validates customizer fields with full backward compatibility', () => {
   // 1. Default legacy design config parses cleanly
@@ -120,4 +120,22 @@ test('getCustomizerTheme: maps design options to CSS classes and CSS custom vari
     fontPairing: 'technical-mono',
   });
   assert.equal((typographyTheme.style as Record<string, string>)['--theme-font-heading'].includes('monospace'), true);
+});
+
+test('normalizeHexColor: correctly standardizes 3-digit, 6-digit, and leading # variations', () => {
+  // 1. 3-digit hex is expanded to 6-digit hex
+  assert.equal(normalizeHexColor('#f00'), '#ff0000');
+  assert.equal(normalizeHexColor('#abc'), '#aabbcc');
+
+  // 2. 6-digit hex is lowercased and preserved
+  assert.equal(normalizeHexColor('#FF4500'), '#ff4500');
+
+  // 3. Hex without # gets leading # prepended
+  assert.equal(normalizeHexColor('355d48'), '#355d48');
+  assert.equal(normalizeHexColor('fff'), '#ffffff');
+
+  // 4. Empty or null returns null
+  assert.equal(normalizeHexColor(''), null);
+  assert.equal(normalizeHexColor(null), null);
+  assert.equal(normalizeHexColor(undefined), null);
 });

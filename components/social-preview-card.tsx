@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { DesignConfig, ProfileDocument } from '@/lib/profile-schema';
-import { ACCENT_PRESETS } from '@/lib/theme-customizer';
+import { ACCENT_PRESETS, normalizeHexColor } from '@/lib/theme-customizer';
 
 export type SocialPlatform = 'linkedin' | 'twitter' | 'whatsapp';
 
@@ -36,10 +36,14 @@ export function SocialPreviewCard({
   const displayDomain = slug ? `${slug}.folio.site` : 'yourname.folio.site';
 
   // Effective accent color
-  const accentColor =
-    (design as { customAccentHex?: string }).customAccentHex ||
-    (design.accentTone ? ACCENT_PRESETS[design.accentTone]?.primary : '#2b593f') ||
+  const rawAccent =
+    design.customAccentHex ||
+    (design.accentTone && design.accentTone !== 'default'
+      ? ACCENT_PRESETS[design.accentTone]?.primary
+      : '#2b593f') ||
     '#2b593f';
+
+  const accentColor = normalizeHexColor(rawAccent) || '#2b593f';
 
   const isDarkMode = design.colorMode === 'dark';
 

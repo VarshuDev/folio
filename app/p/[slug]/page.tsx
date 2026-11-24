@@ -26,19 +26,23 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const name = publication.profile.basics.name || 'Portfolio';
   const role = publication.profile.basics.role;
   const about = publication.profile.basics.about;
-  const description = role ? `${name} — ${role}` : (about ? about.slice(0, 160) : `${name}'s portfolio`);
+
+  const title = publication.design?.socialTitle?.trim() || `${name} — folio`;
+  const description =
+    publication.design?.socialDescription?.trim() ||
+    (role ? `${name} — ${role}` : (about ? (about.length > 160 ? about.slice(0, 157) + '...' : about) : `${name}'s portfolio`));
 
   return {
-    title: `${name} — folio`,
+    title,
     description,
     openGraph: {
-      title: `${name} — folio`,
+      title,
       description,
       type: 'profile',
     },
     twitter: {
       card: 'summary_large_image',
-      title: `${name} — folio`,
+      title,
       description,
     },
   };
