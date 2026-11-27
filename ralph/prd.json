@@ -1,185 +1,176 @@
 {
   "project": "Folio",
-  "branchName": "ralph/v2-features",
-  "description": "Folio Studio V2 - Comprehensive Feature Expansion & Polish",
+  "branchName": "ralph/v3-expansion",
+  "description": "Folio Studio V3 - SEO, Rich Media Embeds, Endorsement Portal & Localization",
   "userStories": [
     {
       "id": "US-001",
-      "title": "Add print stylesheet rules for all portfolio templates",
-      "description": "As a portfolio owner, I want my portfolio to print cleanly on A4 and Letter paper without studio chrome or awkward card splits.",
+      "title": "Add dynamic sitemap.ts and robots.ts for published portfolios",
+      "description": "As a portfolio creator, I want search engines to crawl my public portfolio so recruiters can discover my work.",
       "acceptanceCriteria": [
-        "@media print rules added in app/globals.css",
-        "Studio header, footer, actions, and drawer triggers hidden when printing",
-        "Page break avoidance on project cards and recommendation blockquotes (break-inside: avoid)",
-        "Backgrounds reset to clean paper/white and font colors forced to high contrast ink",
+        "Create app/sitemap.ts querying published portfolios from repository",
+        "Create app/robots.ts allowing /p/* and disallowing /api/* and /studio",
         "Typecheck passes",
         "Tests pass"
       ],
       "priority": 1,
       "passes": true,
-      "notes": "Added @media print rules in app/globals.css with clean paper styles, break-inside: avoid, and studio chrome suppression."
+      "notes": "Created app/sitemap.ts and app/robots.ts with dynamic listPublicSlugs query, verified with tests/publishing/sitemap.test.ts."
     },
     {
       "id": "US-002",
-      "title": "Add Print and Save as PDF action in Studio and Export modal",
-      "description": "As a user, I want an explicit 'Print / Save as PDF' button so I can quickly print or export a PDF of my portfolio.",
+      "title": "Inject Schema.org JSON-LD structured data into public portfolio pages",
+      "description": "As a user, I want rich snippets in Google search results featuring my role, location, and social links.",
       "acceptanceCriteria": [
-        "Export modal has prominent 'Print / Save as PDF' action alongside ZIP and HTML export",
-        "Live Preview toolbar in builder has a Print icon button",
-        "Clicking triggers window.print() cleanly",
+        "Embed application/ld+json script tag in app/p/[slug]/page.tsx",
+        "Provides Person and ProfilePage Schema.org data with name, role, social links, and skills",
         "Typecheck passes",
         "Tests pass"
       ],
       "priority": 2,
       "passes": true,
-      "notes": "Added Print / Save as PDF actions in Studio header and Live Preview toolbar with window.print() trigger."
+      "notes": "Added generatePortfolioJsonLd helper and embedded JSON-LD in app/p/[slug]/page.tsx, verified with tests/publishing/seo.test.ts."
     },
     {
       "id": "US-003",
-      "title": "Add Executive 1-page condensed print mode",
-      "description": "As a job seeker, I want an optional 1-page condensed printable layout so I can bring a one-sheet summary to interviews.",
+      "title": "Build Custom Domain DNS diagnostics helper and API",
+      "description": "As a user configuring a custom domain, I want clear diagnostics verifying whether my CNAME or A records are properly pointed.",
       "acceptanceCriteria": [
-        "Option in export/print settings to toggle 'Executive 1-Page Summary'",
-        "CSS class print-mode--summary applies compact typography and hides long descriptions",
+        "Create lib/domain-verifier.ts with DNS record validation logic",
+        "Create GET /api/portfolio/domain/verify endpoint",
         "Typecheck passes",
         "Tests pass"
       ],
       "priority": 3,
       "passes": true,
-      "notes": "Added print-mode--summary styles in globals.css, 1-Page trigger in preview toolbar, and verified with tests/design/print.test.ts."
+      "notes": "Created lib/domain-verifier.ts with CNAME and A record verification and GET /api/portfolio/domain/verify API route, verified with tests/publishing/domain-verify.test.ts."
     },
     {
       "id": "US-004",
-      "title": "Add analytics summary API endpoint",
-      "description": "As a portfolio creator, I need an API endpoint to retrieve aggregated views, clicks, and referrers for my portfolio.",
+      "title": "Extend ProjectSchema with embedUrl and embedType fields",
+      "description": "As a developer, I need schema fields to store video links and prototype embeds per project with backward compatibility.",
       "acceptanceCriteria": [
-        "Create endpoint GET /api/portfolio/analytics/summary",
-        "Returns totalViews, viewsLast7Days, topProjects, and referrers",
-        "Guards privacy: no raw IPs, user agents, or PII exposed",
+        "Add embedUrl (max 1000) and embedType enum to ProjectSchema",
+        "100% backward compatible for existing project drafts",
         "Typecheck passes",
         "Tests pass"
       ],
       "priority": 4,
       "passes": true,
-      "notes": "Created GET /api/portfolio/analytics/summary endpoint with privacy-safe zero-PII aggregated stats."
+      "notes": "Extended ProjectSchema with optional embedUrl and embedType, backward compatibility verified in tests/projects/embeds.test.ts."
     },
     {
       "id": "US-005",
-      "title": "Build In-Studio AnalyticsDrawer component",
-      "description": "As a portfolio creator, I want an in-app slide-out panel to view my portfolio's traffic and project engagement.",
+      "title": "Build ProjectEmbedPlayer component with sandboxed responsive iframes",
+      "description": "As a visitor, I want to watch project demo videos or interact with Figma prototypes directly inside the portfolio.",
       "acceptanceCriteria": [
-        "Create components/analytics-drawer.tsx with calm paper aesthetic",
-        "Displays total view count, 7-day daily activity bar chart, top clicked projects, and top referrers",
-        "Shows friendly zero-state note if portfolio has not been visited yet",
+        "Create components/project-embed-player.tsx",
+        "Supports YouTube, Vimeo, Loom, Figma, and CodeSandbox with safe sandbox attributes",
+        "Responsive aspect ratio container (16:9 and 4:3)",
         "Typecheck passes",
         "Tests pass"
       ],
       "priority": 5,
       "passes": true,
-      "notes": "Built components/analytics-drawer.tsx with modal slide transition, escape key listener, and AnalyticsDashboard integration."
+      "notes": "Created components/project-embed-player.tsx supporting YouTube, Vimeo, Loom, Figma, CodeSandbox, and generic https embeds with safe sandbox attributes."
     },
     {
       "id": "US-006",
-      "title": "Integrate Analytics trigger in Studio header bar",
-      "description": "As a portfolio creator, I want a quick access button in the Studio topbar to open the analytics drawer.",
+      "title": "Integrate Project Embed input in Studio and render in cards and drawers",
+      "description": "As a creator, I want to paste a YouTube or Figma link into my project and see it live in preview.",
       "acceptanceCriteria": [
-        "Studio header bar shows 'Insights' button with analytics icon when published",
-        "Clicking opens AnalyticsDrawer with smooth slide transition",
+        "Step 4 Project editor includes embed URL input with provider detection",
+        "Project cards and Case Study drawer render ProjectEmbedPlayer when embed is present",
         "Typecheck passes",
         "Tests pass"
       ],
       "priority": 6,
       "passes": true,
-      "notes": "Integrated Insights trigger button and AnalyticsDrawer mounting in components/builder.tsx."
+      "notes": "Added Interactive Demo or Video URL in Studio Step 4 with provider auto-detection, and wired ProjectEmbedPlayer into ProjectImage and CaseStudyDrawer."
     },
     {
       "id": "US-007",
-      "title": "Extend DesignConfigSchema with social share metadata",
-      "description": "As a developer, I need schema fields to store custom social card title, description, and preview preferences.",
+      "title": "Build Endorsement invitation token API and repository",
+      "description": "As a creator, I want to generate a private link to invite mentors to write an endorsement for my portfolio.",
       "acceptanceCriteria": [
-        "Add socialTitle (max 120 chars) and socialDescription (max 240 chars) to DesignConfigSchema",
-        "All fields optional with 100% backward compatibility for legacy drafts",
+        "Create lib/endorsements/repository.ts with token generation and storage",
+        "Create POST /api/portfolio/endorsements/invite endpoint returning /endorse/[token]",
         "Typecheck passes",
         "Tests pass"
       ],
       "priority": 7,
       "passes": true,
-      "notes": "Added socialTitle and socialDescription to DesignConfigSchema with character limits and full backward compatibility. Verified in tests/design/customizer.test.ts."
+      "notes": "Created lib/endorsements/repository.ts with token generation and POST /api/portfolio/endorsements/invite, verified with tests/publishing/endorsements.test.ts."
     },
     {
       "id": "US-008",
-      "title": "Build SocialPreviewCard component",
-      "description": "As a user, I want to see realistic live previews of how my portfolio card looks when shared on LinkedIn, Twitter, and WhatsApp.",
+      "title": "Build public Endorsement Submission page with validation",
+      "description": "As a recommender, I want a clean form to write a recommendation for my colleague without creating an account.",
       "acceptanceCriteria": [
-        "Create components/social-preview-card.tsx",
-        "Platform tabs: LinkedIn, Twitter/X, and WhatsApp/iMessage",
-        "Renders stylized OG card with creator name, role, site URL, and selected accent",
+        "Create app/endorse/[token]/page.tsx with author, role, company, link, and quote inputs",
+        "Create POST /api/portfolio/endorsements/submit endpoint with validation and rate limiting",
         "Typecheck passes",
         "Tests pass"
       ],
       "priority": 8,
       "passes": true,
-      "notes": "Created components/social-preview-card.tsx with platform tabs (LinkedIn, X/Twitter, WhatsApp) and stylized dynamic OG card previews. Typecheck and tests pass."
+      "notes": "Created app/endorse/[token]/page.tsx and POST /api/portfolio/endorsements/submit endpoint with validation and rate-limiting."
     },
     {
       "id": "US-009",
-      "title": "Integrate Social Preview into Studio Design step",
-      "description": "As a user, I want to edit my social snippet and preview it inside the builder.",
+      "title": "Build In-Studio Endorsement Review inbox in Step 5",
+      "description": "As a creator, I want to review received endorsements in the Studio and approve them into my portfolio with one click.",
       "acceptanceCriteria": [
-        "Step 6 (Design) includes 'Social Share & OpenGraph' card editor",
-        "Allows customizing socialTitle and socialDescription with live character counters",
-        "Falls back to profile basics.name and role if left blank",
+        "Step 5 (Highlights & links) shows Pending Endorsements inbox when submissions exist",
+        "Approve button transfers recommendation into profile.recommendations",
         "Typecheck passes",
         "Tests pass"
       ],
       "priority": 9,
       "passes": true,
-      "notes": "Integrated Social Share & OpenGraph card editor with title/description inputs, char counters, and SocialPreviewCard mounting in Studio Step 6. Typecheck and tests pass."
+      "notes": "Created components/endorsement-inbox.tsx mounted in Step 5 with one-click approve into profile.recommendations and invite link generation."
     },
     {
       "id": "US-010",
-      "title": "Extend DesignConfigSchema with density and custom hex palette",
-      "description": "As a developer, I need schema support for content density and custom hex accent colors.",
+      "title": "Extend schema with multi-language localization support",
+      "description": "As a developer, I need schema fields to store secondary language translations for portfolio content.",
       "acceptanceCriteria": [
-        "Add density: z.enum(['compact', 'comfortable']).optional() to DesignConfigSchema",
-        "Add customAccentHex: z.string().max(30).optional() to DesignConfigSchema",
-        "Update lib/theme-customizer.ts to generate --theme-density and override --theme-accent",
+        "Add locales and defaultLocale to DesignConfigSchema",
+        "Add translations map to ProfileDocumentSchema with backward compatibility",
         "Typecheck passes",
         "Tests pass"
       ],
       "priority": 10,
       "passes": true,
-      "notes": "Added density and customAccentHex to DesignConfigSchema and getCustomizerTheme with CSS variable generation and test coverage. Typecheck and tests pass."
+      "notes": "Added locales/defaultLocale to DesignConfigSchema and translations map to ProfileDocumentSchema with resolveLocalizedProfile helper, verified in tests/design/localization.test.ts."
     },
     {
       "id": "US-011",
-      "title": "Add Density toggle and Custom Hex Color Picker to Studio",
-      "description": "As a creator, I want to toggle between compact and comfortable spacing and enter my exact brand hex color.",
+      "title": "Build client-side Language Switcher for published portfolio header",
+      "description": "As a visitor, I want to toggle between available languages to read the portfolio in my native language.",
       "acceptanceCriteria": [
-        "Step 6 Appearance toolbar includes Compact vs Comfortable density toggle",
-        "Includes custom hex input field with live color preview swatch",
-        "Live portfolio preview updates immediately with spacing and accent color",
+        "Create LanguageSwitcher component rendered in portfolio header when locales are configured",
+        "Toggling language swaps bio, role, and project descriptions instantly",
         "Typecheck passes",
         "Tests pass"
       ],
       "priority": 11,
       "passes": true,
-      "notes": "Added Content Density segmented toggle and Custom Hex Color picker with live color swatch input in Step 6. Typecheck and tests pass."
+      "notes": "Created components/language-switcher.tsx integrated into PortfolioRenderer to dynamically switch between configured locales with zero page reload."
     },
     {
       "id": "US-012",
-      "title": "Build Click-to-Edit Inspector for Live Preview",
-      "description": "As a user, I want to click any section or text in the live preview to immediately jump to and edit that field in the builder.",
+      "title": "Build In-Studio Translation Manager in Step 6",
+      "description": "As a creator, I want to manage secondary language text for my bio and projects in the builder.",
       "acceptanceCriteria": [
-        "Preview pane includes a toggleable 'Click-to-Edit' inspector mode switch",
-        "When active, hovering over about, education, skills, or projects displays a subtle indicator",
-        "Clicking switches the builder to that step and focuses the relevant input",
+        "Step 6 includes Language & Localization configuration panel",
+        "Allows adding secondary locale and editing translated bio and project titles",
         "Typecheck passes",
         "Tests pass"
       ],
       "priority": 12,
       "passes": true,
-      "notes": "Added Click-to-Edit Inspector mode switch in preview toolbar, hover visual outline indicator, and section click listener navigating to corresponding builder step. Tests and typecheck pass."
+      "notes": "Created components/translation-manager.tsx mounted in Step 6 allowing adding secondary languages and customizing localized bio, headline, and project descriptions."
     }
   ]
 }

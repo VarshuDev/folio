@@ -5,6 +5,7 @@ import type { Project } from '@/lib/profile-schema';
 import { safeExternalUrl } from '@/lib/profile-schema';
 import { GitHubStatsBadge } from './github-stats-badge';
 import { ProjectImage } from './project-image';
+import { ProjectEmbedPlayer } from './project-embed-player';
 
 interface CaseStudyDrawerProps {
   project: Project | null;
@@ -277,8 +278,17 @@ export function CaseStudyDrawer({
             lineHeight: 1.6,
           }}
         >
-          {/* Project Screenshot / Hero Image */}
-          {project.imageUrl && (
+          {/* Project Interactive Embed or Screenshot */}
+          {project.embedUrl ? (
+            <div>
+              <ProjectEmbedPlayer
+                embedUrl={project.embedUrl}
+                embedType={project.embedType}
+                title={project.title}
+                aspectRatio="16 / 9"
+              />
+            </div>
+          ) : project.imageUrl ? (
             <div>
               <ProjectImage
                 project={project}
@@ -286,7 +296,7 @@ export function CaseStudyDrawer({
                 style={{ maxHeight: '280px' }}
               />
             </div>
-          )}
+          ) : null}
 
           {/* GitHub Stats Badge if available */}
           <div>

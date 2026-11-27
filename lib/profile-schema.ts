@@ -34,6 +34,9 @@ export const ProjectCaseStudySchema = z.object({
   liveDemoUrl: z.string().max(500).default(''),
 });
 
+export const EMBED_TYPES = ['youtube', 'vimeo', 'loom', 'figma', 'codesandbox', 'generic'] as const;
+export type EmbedType = (typeof EMBED_TYPES)[number];
+
 export const ProjectSchema = z.object({
   id: z.string().min(1).max(80),
   title: z.string().max(120),
@@ -45,6 +48,8 @@ export const ProjectSchema = z.object({
   githubUrl: z.string().max(500).optional(),
   githubStats: ProjectGithubStatsSchema.optional(),
   caseStudy: ProjectCaseStudySchema.optional(),
+  embedUrl: z.string().max(1000).optional(),
+  embedType: z.enum(EMBED_TYPES).optional(),
 });
 
 export const RecommendationSchema = z.object({
@@ -54,6 +59,18 @@ export const RecommendationSchema = z.object({
   company: z.string().max(120).default(''),
   text: z.string().max(3000),
   link: z.string().max(500).default(''),
+});
+
+export const ProjectTranslationSchema = z.object({
+  title: z.string().max(120).optional(),
+  description: z.string().max(3000).optional(),
+});
+
+export const ProfileTranslationSchema = z.object({
+  role: z.string().max(180).optional(),
+  about: z.string().max(3000).optional(),
+  learning: z.string().max(2000).optional(),
+  projects: z.record(z.string(), ProjectTranslationSchema).optional(),
 });
 
 export const ProfileDocumentSchema = z.object({
@@ -88,6 +105,7 @@ export const ProfileDocumentSchema = z.object({
       url: z.string().max(500),
     })).max(12).default([]),
   }),
+  translations: z.record(z.string().max(10), ProfileTranslationSchema).optional(),
 });
 
 export const COLOR_MODES = ['light', 'dark', 'system'] as const;
@@ -112,6 +130,8 @@ export const DesignConfigSchema = z.object({
   customAccentHex: z.string().max(30).optional(),
   socialTitle: z.string().max(120).optional(),
   socialDescription: z.string().max(240).optional(),
+  locales: z.array(z.string().max(10)).max(10).optional(),
+  defaultLocale: z.string().max(10).optional(),
 });
 
 import { PortfolioConfigSchema, type PortfolioConfig } from './portfolio-mode';
@@ -130,9 +150,52 @@ export type Project = z.infer<typeof ProjectSchema>;
 export type ProjectGithubStats = z.infer<typeof ProjectGithubStatsSchema>;
 export type ProjectCaseStudy = z.infer<typeof ProjectCaseStudySchema>;
 export type Recommendation = z.infer<typeof RecommendationSchema>;
+export type ProjectTranslation = z.infer<typeof ProjectTranslationSchema>;
+export type ProfileTranslation = z.infer<typeof ProfileTranslationSchema>;
 export type ProfileDocument = z.infer<typeof ProfileDocumentSchema>;
 export type DesignConfig = z.infer<typeof DesignConfigSchema>;
 export type DraftBundle = z.infer<typeof DraftBundleSchema>;
+
+export const SUPPORTED_LOCALES: ReadonlyArray<{ code: string; name: string; nativeName: string }> = [
+  { code: 'en', name: 'English', nativeName: 'English' },
+  { code: 'es', name: 'Spanish', nativeName: 'Español' },
+  { code: 'fr', name: 'French', nativeName: 'Français' },
+  { code: 'de', name: 'German', nativeName: 'Deutsch' },
+  { code: 'ja', name: 'Japanese', nativeName: '日本語' },
+  { code: 'zh', name: 'Chinese', nativeName: '中文' },
+  { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी' },
+  { code: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ' },
+  { code: 'pt', name: 'Portuguese', nativeName: 'Português' },
+  { code: 'it', name: 'Italian', nativeName: 'Italiano' },
+];
+
+export function resolveLocalizedProfile(
+  profile: ProfileDocument,
+  locale?: string | null
+): ProfileDocument {
+  if (!locale || !profile.translations || !profile.translations[locale]) {
+    return profile;
+  }
+  const t = profile.translations[locale];
+  return {
+    ...profile,
+    basics: {
+      ...profile.basics,
+      role: t.role || profile.basics.role,
+      about: t.about || profile.basics.about,
+    },
+    learning: t.learning || profile.learning,
+    projects: profile.projects.map((proj) => {
+      const projTrans = t.projects?.[proj.id];
+      if (!projTrans) return proj;
+      return {
+        ...proj,
+        title: projTrans.title || proj.title,
+        description: projTrans.description || proj.description,
+      };
+    }),
+  };
+}
 
 export function safeExternalUrl(raw: string | undefined | null): string | null {
   if (!raw) return null;

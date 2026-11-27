@@ -1,24 +1,24 @@
-# Ralph Execution Log - Folio Studio V2 Features
-Branch: ralph/v2-features
+# Ralph Execution Log - Folio Studio V3 Expansion
+Branch: ralph/v3-expansion
 Total Stories: 12
 
 ## Status
-- [x] Phase 1: PDF Portfolio & Print Optimizer (US-001, US-002, US-003)
-- [x] Phase 2: Live In-Studio Analytics & Insights Dashboard (US-004, US-005, US-006)
-- [x] Phase 3: Social Share & OpenGraph Preview Card Studio (US-007, US-008, US-009)
-- [x] Phase 4: Click-to-Edit Live Preview & Design Density (US-010, US-011, US-012)
+- [x] Phase 1: Custom Domains, SEO & Structured Data Engine (US-001, US-002, US-003)
+- [x] Phase 2: Rich Project Media & Interactive Embeds (US-004, US-005, US-006)
+- [x] Phase 3: Testimonial & Endorsement Collection Portal (US-007, US-008, US-009)
+- [x] Phase 4: Multi-Language Portfolio Localization (US-010, US-011, US-012)
 
 ## History
 - Initialized prd.json with 12 right-sized, dependency-ordered user stories across 4 phases.
-- [US-001] Complete: Added @media print rules in app/globals.css with clean paper styles, break-inside: avoid, and studio chrome suppression. Typecheck passed.
-- [US-002] Complete: Added Print / Save as PDF actions in Studio header and Live Preview toolbar with window.print() trigger. Typecheck passed.
-- [US-003] Complete: Added print-mode--summary styles in globals.css, 1-Page trigger in preview toolbar, and verified with tests/design/print.test.ts. Phase 1 complete!
-- [US-004] Complete: Created GET /api/portfolio/analytics/summary endpoint with privacy-safe zero-PII aggregated stats. Typecheck passed.
-- [US-005] Complete: Built components/analytics-drawer.tsx with modal slide transition, escape key listener, and AnalyticsDashboard integration.
-- [US-006] Complete: Integrated Insights trigger button and AnalyticsDrawer mounting in components/builder.tsx. Phase 2 complete!
-- [US-007] Complete: Extended DesignConfigSchema with socialTitle and socialDescription, full test coverage in customizer.test.ts. Typecheck passed.
-- [US-008] Complete: Created components/social-preview-card.tsx with multi-platform tabs (LinkedIn, X/Twitter, WhatsApp) and fallback logic. Tests and typecheck passed.
-- [US-009] Complete: Integrated Social Share & OpenGraph editor with inputs, character counters, and live SocialPreviewCard into Step 6. Phase 3 complete!
-- [US-010] Complete: Extended DesignConfigSchema with density and customAccentHex, updated getCustomizerTheme and tests. Typecheck passed.
-- [US-011] Complete: Added Content Density selector and Custom Hex Color picker to Step 6 of Studio builder. Typecheck and tests passed.
-- [US-012] Complete: Built Click-to-Edit Inspector mode with toolbar toggle, hover outline styling, and click-to-step navigation. Phase 4 complete! All 12 stories passed!
+- [US-001] Complete: Created dynamic app/sitemap.ts and app/robots.ts routes, added listPublicSlugs to publishing repository.
+- [US-002] Complete: Injected Schema.org JSON-LD Person and ProfilePage structured data in app/p/[slug]/page.tsx, verified with tests/publishing/seo.test.ts.
+- [US-003] Complete: Built lib/domain-verifier.ts with CNAME & A record verification and GET /api/portfolio/domain/verify, verified with tests/publishing/domain-verify.test.ts. Phase 1 complete!
+- [US-004] Complete: Extended ProjectSchema with embedUrl and embedType fields in lib/profile-schema.ts, verified with tests/projects/embeds.test.ts.
+- [US-005] Complete: Built components/project-embed-player.tsx supporting YouTube, Vimeo, Loom, Figma, and CodeSandbox with responsive aspect ratio and sandboxing.
+- [US-006] Complete: Integrated Project Embed input in Studio Step 4 with provider auto-detection, and wired ProjectEmbedPlayer into ProjectImage and CaseStudyDrawer. Phase 2 complete!
+- [US-007] Complete: Built lib/endorsements/repository.ts and POST /api/portfolio/endorsements/invite, verified with tests/publishing/endorsements.test.ts.
+- [US-008] Complete: Created public recommendation submission page app/endorse/[token]/page.tsx with validation and POST /api/portfolio/endorsements/submit.
+- [US-009] Complete: Mounted EndorsementInbox in Studio Step 5 with one-click approve into profile.recommendations and private link generation. Phase 3 complete!
+- [US-010] Complete: Extended DesignConfigSchema with locales/defaultLocale and ProfileDocumentSchema with translations map & resolveLocalizedProfile helper, verified with tests/design/localization.test.ts.
+- [US-011] Complete: Built components/language-switcher.tsx integrated into PortfolioRenderer to dynamically switch between configured locales.
+- [US-012] Complete: Built components/translation-manager.tsx mounted in Step 6 allowing adding secondary languages and customizing localized bio and project descriptions. Phase 4 complete! All 12 stories complete!

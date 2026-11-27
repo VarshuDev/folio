@@ -9,6 +9,9 @@ import { CaseStudyDrawer } from '@/components/case-study-drawer';
 import { AnalyticsDrawer } from '@/components/analytics-drawer';
 import { SocialPreviewCard } from '@/components/social-preview-card';
 import { GitHubStatsBadge } from '@/components/github-stats-badge';
+import { detectEmbedProvider } from '@/components/project-embed-player';
+import { EndorsementInbox } from '@/components/endorsement-inbox';
+import { TranslationManager } from '@/components/translation-manager';
 import type { User } from '@supabase/supabase-js';
 import {
   SECTION_LABELS,
@@ -179,7 +182,23 @@ export function Builder({
     setOtherLinkUrlDraft('');
   };
   const removeOtherLink = (index: number) => setProfile((current) => ({ ...current, links: { ...current.links, other: current.links.other.filter((_, linkIndex) => linkIndex !== index) } }));
-  const updateProject = (id: string, key: 'title' | 'description' | 'tools' | 'link' | 'githubUrl' | 'imageUrl' | 'imageAlt', value: string) => setProfile((current) => ({ ...current, projects: current.projects.map((project) => project.id === id ? { ...project, [key]: value } : project) }));
+  const updateProject = (id: string, key: 'title' | 'description' | 'tools' | 'link' | 'githubUrl' | 'imageUrl' | 'imageAlt' | 'embedUrl' | 'embedType', value: string) => setProfile((current) => ({ ...current, projects: current.projects.map((project) => project.id === id ? { ...project, [key]: value } : project) }));
+
+  const updateProjectEmbed = (id: string, url: string) => {
+    const detected = detectEmbedProvider(url);
+    setProfile((current) => ({
+      ...current,
+      projects: current.projects.map((project) =>
+        project.id === id
+          ? {
+              ...project,
+              embedUrl: url,
+              embedType: detected ? detected.type : undefined,
+            }
+          : project
+      ),
+    }));
+  };
 
   const updateCaseStudy = (id: string, key: keyof ProjectCaseStudy, value: unknown) => {
     setProfile((current) => ({
@@ -416,6 +435,24 @@ export function Builder({
               </div>
             )}
 
+            <div className="field-row">
+              <Field
+                label="Interactive Demo or Video URL"
+                optional
+                value={project.embedUrl || ''}
+                placeholder="YouTube, Vimeo, Loom, Figma prototype, or CodeSandbox"
+                onChange={(value) => updateProjectEmbed(project.id, value)}
+              />
+            </div>
+            {project.embedUrl && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginTop: '0.2rem', padding: '0.4rem 0.6rem', border: '1px dashed #b9c9c0', borderRadius: '6px', background: '#f4f8f5' }}>
+                <span style={{ fontSize: '0.72rem', fontWeight: 600, textTransform: 'uppercase', color: '#1f5f3e', letterSpacing: '0.04em', background: '#e3ece6', padding: '2px 6px', borderRadius: '4px' }}>
+                  {project.embedType ? `${project.embedType} embed` : 'Custom embed'}
+                </span>
+                <span style={{ fontSize: '0.78rem', color: '#526359' }}>Interactive player active in cards & case studies.</span>
+              </div>
+            )}
+
             {/* Live GitHub Stats Badge if detected */}
             {(project.githubUrl || (project.link && project.link.includes('github.com'))) && (
               <div style={{ marginTop: '0.25rem' }}>
@@ -623,6 +660,28 @@ export function Builder({
         <div className="field recommendations-editor">
           <span className="field-label">Recommendations &amp; endorsements <span className="optional">optional</span></span>
           <p className="field-help">Quotes and testimonials from mentors, professors, teammates, or collaborators.</p>
+
+          <EndorsementInbox
+            portfolioSlug={profile.basics.name ? profile.basics.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'creator'}
+            creatorName={profile.basics.name || 'Portfolio Creator'}
+            onApprove={(rec) => {
+              setProfile((current) => ({
+                ...current,
+                recommendations: [
+                  ...(current.recommendations || []),
+                  {
+                    id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `rec-${Date.now()}`,
+                    author: rec.author,
+                    role: rec.role,
+                    company: rec.company,
+                    text: rec.text,
+                    link: rec.link,
+                  },
+                ],
+              }));
+            }}
+            onToast={onToast}
+          />
           {(profile.recommendations || []).length === 0 ? (
             <div className="empty-note" style={{ margin: '8px 0 12px' }}>
               <strong>No recommendations yet</strong>
@@ -954,6 +1013,14 @@ export function Builder({
 
           <SocialPreviewCard design={design} profile={profile} slug={publishedSlug} />
         </div>
+        <div className="section-divider" />
+        <TranslationManager
+          profile={profile}
+          design={design}
+          onProfileChange={setProfile}
+          onDesignChange={setDesign}
+          onToast={onToast}
+        />
         <div className="helper-box"><span className="helper-mark"><Icon name="eye" size={12} /></span><span><strong>Look at the preview as you choose.</strong> Your page updates here with your details.</span></div>
       </div>
     </>;

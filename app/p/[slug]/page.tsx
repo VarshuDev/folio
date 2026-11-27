@@ -48,6 +48,49 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
+export function generatePortfolioJsonLd(publication: NonNullable<Awaited<ReturnType<ReturnType<typeof getPublishingRepository>['getPublicationBySlug']>>>, slug: string) {
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://folio.site';
+  const pageUrl = `${baseUrl}/p/${slug}`;
+  const basics = publication.profile.basics;
+  const links = publication.profile.links;
+
+  const sameAs: string[] = [];
+  if (links.github) sameAs.push(links.github.startsWith('http') ? links.github : `https://${links.github}`);
+  if (links.linkedin) sameAs.push(links.linkedin.startsWith('http') ? links.linkedin : `https://${links.linkedin}`);
+  if (links.other && links.other.length > 0) {
+    for (const item of links.other) {
+      if (item.url) sameAs.push(item.url.startsWith('http') ? item.url : `https://${item.url}`);
+    }
+  }
+
+  const person: Record<string, unknown> = {
+    '@type': 'Person',
+    name: basics.name || 'Portfolio Creator',
+    jobTitle: basics.role || undefined,
+    description: basics.about || undefined,
+    url: pageUrl,
+    sameAs: sameAs.length > 0 ? sameAs : undefined,
+  };
+
+  if (publication.profile.skills && publication.profile.skills.length > 0) {
+    person.knowsAbout = publication.profile.skills;
+  }
+
+  if (publication.profile.education?.college) {
+    person.alumniOf = {
+      '@type': 'EducationalOrganization',
+      name: publication.profile.education.college,
+    };
+  }
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    mainEntity: person,
+    dateModified: publication.updatedAt || undefined,
+  };
+}
+
 export default async function PublishedPortfolioPage({ params }: PageProps) {
   const { slug } = await params;
   const repository = getPublishingRepository();
@@ -58,9 +101,14 @@ export default async function PublishedPortfolioPage({ params }: PageProps) {
   }
 
   const showContactForm = publication.design.visibleSections.contact;
+  const jsonLd = generatePortfolioJsonLd(publication, slug);
 
   return (
     <main className="published-portfolio-view" role="main">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <AnalyticsTracker slug={slug} />
       <PortfolioRenderer profile={publication.profile} design={publication.design} />
       {showContactForm && (

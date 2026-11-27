@@ -6,6 +6,7 @@ import { computeHasUnpublishedChanges } from './status';
 export interface IPublishingRepository {
   getPublicationBySlug(slug: string): Promise<PublishedPortfolio | null>;
   getPublicationByOwnerId(ownerId: string): Promise<PublishedPortfolio | null>;
+  listPublicSlugs(): Promise<Array<{ slug: string; updatedAt?: string }>>;
   publishPortfolio(
     ownerId: string,
     slug: string,
@@ -59,6 +60,17 @@ class InMemoryPublishingRepository implements IPublishingRepository {
     const pubId = this.ownerToId.get(ownerId);
     if (!pubId) return null;
     return this.publications.get(pubId) ?? null;
+  }
+
+  async listPublicSlugs(): Promise<Array<{ slug: string; updatedAt?: string }>> {
+    const list: Array<{ slug: string; updatedAt?: string }> = [];
+    for (const [slug, id] of this.slugToId.entries()) {
+      const pub = this.publications.get(id);
+      if (pub && pub.isPublic) {
+        list.push({ slug, updatedAt: pub.updatedAt });
+      }
+    }
+    return list;
   }
 
   async publishPortfolio(
@@ -228,6 +240,23 @@ class SupabasePublishingRepository implements IPublishingRepository {
       publishedAt: data.published_at,
       updatedAt: data.created_at,
     };
+  }
+
+  async listPublicSlugs(): Promise<Array<{ slug: string; updatedAt?: string }>> {
+    const { data, error } = await this.client
+      .from('profile_publications')
+      .select('slug, published_at')
+      .eq('is_public', true)
+      .order('published_at', { ascending: false })
+      .limit(1000);
+
+    if (error || !data) {
+      if (process.env.NODE_ENV !== 'production') {
+        return inMemoryStore.listPublicSlugs();
+      }
+      return [];
+    }
+    return data.map((row) => ({ slug: row.slug, updatedAt: row.published_at }));
   }
 
   async getPublicationByOwnerId(ownerId: string): Promise<PublishedPortfolio | null> {
@@ -566,6 +595,20 @@ class MissingServiceRolePublishingRepository implements IPublishingRepository {
 
   async getPublicationByOwnerId(_ownerId: string): Promise<PublishedPortfolio | null> {
     return null;
+  }
+
+  async listPublicSlugs(): Promise<Array<{ slug: string; updatedAt?: string }>> {
+    if (!this.readOnlyClient) return [];
+    try {
+      const { data } = await this.readOnlyClient
+        .from('profile_publications')
+        .select('slug, published_at')
+        .eq('is_public', true)
+        .limit(1000);
+      return (data || []).map((row) => ({ slug: row.slug, updatedAt: row.published_at }));
+    } catch {
+      return [];
+    }
   }
 
   async publishPortfolio(

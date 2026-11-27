@@ -1,12 +1,13 @@
 'use client';
 
 import React from 'react';
-import { SECTION_LABELS, type DesignConfig, type ProfileDocument, type SectionKey, type TemplateId } from '@/lib/profile-schema';
+import { SECTION_LABELS, resolveLocalizedProfile, type DesignConfig, type ProfileDocument, type SectionKey, type TemplateId } from '@/lib/profile-schema';
 import { CorePortfolio } from './core-portfolio';
 import { GitHubStatsBadge } from './github-stats-badge';
 import { CaseStudyProvider, useCaseStudy } from './case-study-provider';
 import { ProjectImage } from './project-image';
 import { getCustomizerTheme } from '@/lib/theme-customizer';
+import { LanguageSwitcher } from './language-switcher';
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -996,43 +997,64 @@ function TemplateHero({ id, profile, name, role }: { id: TemplateId; profile: Pr
 }
 
 export function PortfolioRenderer({ profile, design }: { profile: ProfileDocument; design: DesignConfig }) {
+  const [activeLocale, setActiveLocale] = React.useState(design.defaultLocale || design.locales?.[0] || 'en');
+  const currentProfile = React.useMemo(
+    () => resolveLocalizedProfile(profile, activeLocale),
+    [profile, activeLocale]
+  );
+
+  const switcher = design.locales && design.locales.length > 1 ? (
+    <div style={{ position: 'absolute', top: '14px', right: '16px', zIndex: 60 }} className="portfolio-lang-float">
+      <LanguageSwitcher
+        locales={design.locales}
+        activeLocale={activeLocale}
+        onLocaleChange={setActiveLocale}
+      />
+    </div>
+  ) : null;
+
   const id = design.templateId;
   if (id === 'minimal' || id === 'editorial' || id === 'project') {
-    return <CorePortfolio profile={profile} design={design} />;
+    return (
+      <div style={{ position: 'relative' }}>
+        {switcher}
+        <CorePortfolio profile={currentProfile} design={design} />
+      </div>
+    );
   }
 
   const customizer = getCustomizerTheme(design);
-  const name = profile.basics.name || 'Your name';
-  const role = profile.basics.role && profile.basics.role !== profile.learning ? profile.basics.role : '';
+  const name = currentProfile.basics.name || 'Your name';
+  const role = currentProfile.basics.role && currentProfile.basics.role !== currentProfile.learning ? currentProfile.basics.role : '';
   const hasHonestProjectEmptyState = id === 'zine' || id === 'documentary' || id === 'community' || id === 'case-study';
-  const sections = design.sectionOrder.filter((section) => design.visibleSections[section] && (sectionHasContent(section, profile) || (section === 'projects' && hasHonestProjectEmptyState)));
+  const sections = design.sectionOrder.filter((section) => design.visibleSections[section] && (sectionHasContent(section, currentProfile) || (section === 'projects' && hasHonestProjectEmptyState)));
 
   const content = (() => {
-    if (id === 'zine') return <ZinePortfolio profile={profile} sections={sections} name={name} role={role}/>;
-    if (id === 'documentary') return <DocumentaryPortfolio profile={profile} sections={sections} name={name} role={role}/>;
-    if (id === 'community') return <CommunityPortfolio profile={profile} sections={sections} name={name} role={role}/>;
-    if (id === 'case-study') return <CaseStudyPortfolio profile={profile} sections={sections} name={name} role={role}/>;
+    if (id === 'zine') return <ZinePortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
+    if (id === 'documentary') return <DocumentaryPortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
+    if (id === 'community') return <CommunityPortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
+    if (id === 'case-study') return <CaseStudyPortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
 
-    if (id === 'blueprint') return <BlueprintPortfolio profile={profile} sections={sections} name={name} role={role}/>;
-    if (id === 'bauhaus') return <BauhausPortfolio profile={profile} sections={sections} name={name} role={role}/>;
-    if (id === 'y2k') return <Y2KPortfolio profile={profile} sections={sections} name={name} role={role}/>;
-    if (id === 'pastel') return <PastelPortfolio profile={profile} sections={sections} name={name} role={role}/>;
-    if (id === 'academic') return <AcademicPortfolio profile={profile} sections={sections} name={name} role={role}/>;
-    if (id === 'newsprint') return <NewsprintPortfolio profile={profile} sections={sections} name={name} role={role}/>;
-    if (id === 'brutalist') return <BrutalistPortfolio profile={profile} sections={sections} name={name} role={role}/>;
-    if (id === 'botanical') return <BotanicalPortfolio profile={profile} sections={sections} name={name} role={role}/>;
-    if (id === 'gallery') return <GalleryPortfolio profile={profile} sections={sections} name={name} role={role}/>;
-    if (id === 'terminal') return <NotebookPortfolio profile={profile} sections={sections} name={name} role={role}/>;
-    if (id === 'retro') return <RetroPortfolio profile={profile} sections={sections} name={name} role={role}/>;
-    if (id === 'pinboard') return <PinboardPortfolio profile={profile} sections={sections} name={name} role={role}/>;
-    if (id === 'arcade') return <ArcadePortfolio profile={profile} sections={sections} name={name} role={role}/>;
-    if (id === 'after-hours') return <AfterHoursPortfolio profile={profile} sections={sections} name={name} role={role}/>;
-    if (id === 'swiss') return <SwissPortfolio profile={profile} sections={sections} name={name} role={role}/>;
+    if (id === 'blueprint') return <BlueprintPortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
+    if (id === 'bauhaus') return <BauhausPortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
+    if (id === 'y2k') return <Y2KPortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
+    if (id === 'pastel') return <PastelPortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
+    if (id === 'academic') return <AcademicPortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
+    if (id === 'newsprint') return <NewsprintPortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
+    if (id === 'brutalist') return <BrutalistPortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
+    if (id === 'botanical') return <BotanicalPortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
+    if (id === 'gallery') return <GalleryPortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
+    if (id === 'terminal') return <NotebookPortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
+    if (id === 'retro') return <RetroPortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
+    if (id === 'pinboard') return <PinboardPortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
+    if (id === 'arcade') return <ArcadePortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
+    if (id === 'after-hours') return <AfterHoursPortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
+    if (id === 'swiss') return <SwissPortfolio profile={currentProfile} sections={sections} name={name} role={role}/>;
 
     return <div className={`portfolio-site portfolio-main theme-${id} layout-${id}`} data-template={id}>
       <div className="main-template-nav">
         <strong>PORTFOLIO</strong>
-        <span>{profile.basics.name ? profile.basics.name.split(' ')[0] : 'YOUR NAME'}</span>
+        <span>{currentProfile.basics.name ? currentProfile.basics.name.split(' ')[0] : 'YOUR NAME'}</span>
         {sections.length > 0 && <nav className="main-nav-links" aria-label="Portfolio sections">
           {sections.map((section) => {
             const label = SECTION_LABELS.find((item) => item.key === section)?.label ?? section;
@@ -1040,7 +1062,7 @@ export function PortfolioRenderer({ profile, design }: { profile: ProfileDocumen
           })}
         </nav>}
       </div>
-      <TemplateHero id={id} profile={profile} name={name} role={role}/>
+      <TemplateHero id={id} profile={currentProfile} name={name} role={role}/>
       <div className={`main-sections main-sections--${id}`}>
         {sections.length === 0 ? <div className="main-empty"><h2>Your story starts here.</h2><p>Add a few details and this page will take shape.</p></div> : sections.map((section, index) => {
           const label = SECTION_LABELS.find((item) => item.key === section)?.label ?? section;
@@ -1053,7 +1075,7 @@ export function PortfolioRenderer({ profile, design }: { profile: ProfileDocumen
             <SectionLabel section={section} index={index}/>
             <div className="main-section-content">
               <h2>{sectionTitle}</h2>
-              <SectionBody section={section} profile={profile} templateId={id}/>
+              <SectionBody section={section} profile={currentProfile} templateId={id}/>
             </div>
           </section>;
         })}
@@ -1063,9 +1085,12 @@ export function PortfolioRenderer({ profile, design }: { profile: ProfileDocumen
   })();
 
   return (
-    <CaseStudyProvider projects={profile.projects}>
-      <div className={`portfolio-customizer-root ${customizer.className}`.trim()} style={customizer.style}>
-        {content}
+    <CaseStudyProvider projects={currentProfile.projects}>
+      <div style={{ position: 'relative' }}>
+        {switcher}
+        <div className={`portfolio-customizer-root ${customizer.className}`.trim()} style={customizer.style}>
+          {content}
+        </div>
       </div>
     </CaseStudyProvider>
   );

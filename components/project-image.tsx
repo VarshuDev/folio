@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import type { Project } from '@/lib/profile-schema';
 import { safeExternalUrl } from '@/lib/profile-schema';
+import { ProjectEmbedPlayer } from './project-embed-player';
 
 interface ProjectImageProps {
   project: Project;
@@ -34,6 +35,19 @@ export function ProjectImage({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isLightboxOpen]);
+
+  if (project.embedUrl) {
+    return (
+      <ProjectEmbedPlayer
+        embedUrl={project.embedUrl}
+        embedType={project.embedType}
+        title={project.title}
+        aspectRatio={aspectRatio}
+        className={className}
+        style={style}
+      />
+    );
+  }
 
   if (!imageUrl || imageError) {
     return fallbackArt ? <>{fallbackArt}</> : null;
