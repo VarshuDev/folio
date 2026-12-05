@@ -4,6 +4,7 @@ import {
   DesignConfigSchema,
   ProfileDocumentSchema,
   SUPPORTED_LOCALES,
+  getLocalizedSectionLabel,
   resolveLocalizedProfile,
   createEmptyProfile,
   createDefaultDesign,
@@ -136,6 +137,27 @@ test('resolveLocalizedProfile: correctly swaps localized text with safe fallback
   // 4. Missing/undefined locale returns base profile untouched
   const fallbackResolved = resolveLocalizedProfile(baseProfile, 'fr');
   assert.equal(fallbackResolved.basics.role, 'Systems Engineer');
+});
+
+test('resolveLocalizedProfile and getLocalizedSectionLabel handle educationNote, highlights, and section headings', () => {
+  const baseProfile = createEmptyProfile();
+  baseProfile.education.note = 'Dean’s List Honors';
+  baseProfile.highlights = ['Won HackMIT 2025', 'Published open-source CLI'];
+  baseProfile.translations = {
+    fr: {
+      educationNote: 'Mention Très Bien',
+      highlights: ['Lauréat HackMIT 2025', ''],
+    },
+  };
+
+  const frResolved = resolveLocalizedProfile(baseProfile, 'fr');
+  assert.equal(frResolved.education.note, 'Mention Très Bien');
+  assert.equal(frResolved.highlights[0], 'Lauréat HackMIT 2025');
+  assert.equal(frResolved.highlights[1], 'Published open-source CLI'); // empty string keeps base item
+
+  assert.equal(getLocalizedSectionLabel('projects', 'es'), 'Proyectos');
+  assert.equal(getLocalizedSectionLabel('skills', 'fr'), 'Compétences');
+  assert.equal(getLocalizedSectionLabel('about', 'unknown-locale'), 'About');
 });
 
 test('SUPPORTED_LOCALES: includes expected locale entries', () => {

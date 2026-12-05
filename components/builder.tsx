@@ -662,8 +662,10 @@ export function Builder({
           <p className="field-help">Quotes and testimonials from mentors, professors, teammates, or collaborators.</p>
 
           <EndorsementInbox
-            portfolioSlug={profile.basics.name ? profile.basics.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'creator'}
+            portfolioSlug={publishedSlug || (profile.basics.name ? profile.basics.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'creator')}
             creatorName={profile.basics.name || 'Portfolio Creator'}
+            userId={user?.id}
+            onSignIn={onSignIn}
             onApprove={(rec) => {
               setProfile((current) => ({
                 ...current,

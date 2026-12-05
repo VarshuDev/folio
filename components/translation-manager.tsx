@@ -34,7 +34,50 @@ export function TranslationManager({
     role: '',
     about: '',
     learning: '',
+    educationNote: '',
+    highlights: [],
     projects: {},
+  };
+
+  // Compute completion stats for selected secondary language
+  const computeStats = (trans: ProfileTranslation) => {
+    let total = 0;
+    let filled = 0;
+
+    if (profile.basics.role.trim()) {
+      total += 1;
+      if (trans.role?.trim()) filled += 1;
+    }
+    if (profile.basics.about.trim()) {
+      total += 1;
+      if (trans.about?.trim()) filled += 1;
+    }
+    if (profile.education.note.trim()) {
+      total += 1;
+      if (trans.educationNote?.trim()) filled += 1;
+    }
+    if (profile.learning.trim()) {
+      total += 1;
+      if (trans.learning?.trim()) filled += 1;
+    }
+    for (const proj of profile.projects) {
+      if (proj.title.trim()) {
+        total += 1;
+        if (trans.projects?.[proj.id]?.title?.trim()) filled += 1;
+      }
+      if (proj.description.trim()) {
+        total += 1;
+        if (trans.projects?.[proj.id]?.description?.trim()) filled += 1;
+      }
+    }
+    profile.highlights.forEach((h, idx) => {
+      if (h.trim()) {
+        total += 1;
+        if (trans.highlights?.[idx]?.trim()) filled += 1;
+      }
+    });
+
+    return { total, filled };
   };
 
   const handleAddLocale = () => {
@@ -59,6 +102,8 @@ export function TranslationManager({
           role: '',
           about: '',
           learning: '',
+          educationNote: '',
+          highlights: [],
           projects: {},
         },
       },
@@ -92,7 +137,46 @@ export function TranslationManager({
     onToast(`Removed translation language.`);
   };
 
-  const updateTranslationField = (key: 'role' | 'about' | 'learning', value: string) => {
+  const handleCopyEnglishBaseline = () => {
+    onProfileChange((current) => {
+      const existing = current.translations?.[editingLocale] || {};
+      const existingProjects = existing.projects || {};
+      const nextProjects: Record<string, { title?: string; description?: string }> = { ...existingProjects };
+
+      for (const proj of current.projects) {
+        const curProj = nextProjects[proj.id] || {};
+        nextProjects[proj.id] = {
+          title: curProj.title?.trim() ? curProj.title : proj.title,
+          description: curProj.description?.trim() ? curProj.description : proj.description,
+        };
+      }
+
+      const nextHighlights = current.highlights.map((h, idx) =>
+        existing.highlights?.[idx]?.trim() ? existing.highlights[idx] : h
+      );
+
+      return {
+        ...current,
+        translations: {
+          ...(current.translations || {}),
+          [editingLocale]: {
+            role: existing.role?.trim() ? existing.role : current.basics.role,
+            about: existing.about?.trim() ? existing.about : current.basics.about,
+            learning: existing.learning?.trim() ? existing.learning : current.learning,
+            educationNote: existing.educationNote?.trim() ? existing.educationNote : current.education.note,
+            highlights: nextHighlights,
+            projects: nextProjects,
+          },
+        },
+      };
+    });
+    onToast('Copied empty fields from your English baseline.');
+  };
+
+  const updateTranslationField = (
+    key: 'role' | 'about' | 'learning' | 'educationNote',
+    value: string
+  ) => {
     onProfileChange((current) => ({
       ...current,
       translations: {
@@ -103,6 +187,25 @@ export function TranslationManager({
         },
       },
     }));
+  };
+
+  const updateHighlightTranslation = (index: number, value: string) => {
+    onProfileChange((current) => {
+      const localeTrans = current.translations?.[editingLocale] || {};
+      const nextHighlights = [...(localeTrans.highlights || [])];
+      nextHighlights[index] = value;
+
+      return {
+        ...current,
+        translations: {
+          ...(current.translations || {}),
+          [editingLocale]: {
+            ...localeTrans,
+            highlights: nextHighlights,
+          },
+        },
+      };
+    });
   };
 
   const updateProjectTranslation = (
@@ -135,6 +238,7 @@ export function TranslationManager({
   };
 
   const availableToAdd = SUPPORTED_LOCALES.filter((l) => !activeLocales.includes(l.code));
+  const stats = editingLocale !== 'en' ? computeStats(editingTrans) : null;
 
   return (
     <div
@@ -264,8 +368,51 @@ export function TranslationManager({
             marginTop: '0.5rem',
           }}
         >
-          <div style={{ marginBottom: '0.75rem', fontWeight: 600, fontSize: '0.88rem', color: '#1a2920' }}>
-            Editing {SUPPORTED_LOCALES.find((l) => l.code === editingLocale)?.name} Translation
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.5rem',
+              marginBottom: '0.85rem',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <span style={{ fontWeight: 600, fontSize: '0.88rem', color: '#1a2920' }}>
+                Editing {SUPPORTED_LOCALES.find((l) => l.code === editingLocale)?.name} Translation
+              </span>
+              {stats && stats.total > 0 && (
+                <span
+                  style={{
+                    fontSize: '0.72rem',
+                    fontWeight: 600,
+                    padding: '2px 7px',
+                    borderRadius: '99px',
+                    backgroundColor: stats.filled === stats.total ? '#e3f1e8' : '#f1efe7',
+                    color: stats.filled === stats.total ? '#1d5838' : '#5e665c',
+                  }}
+                >
+                  {stats.filled}/{stats.total} translated
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={handleCopyEnglishBaseline}
+              style={{
+                padding: '0.3rem 0.65rem',
+                borderRadius: '5px',
+                border: '1px solid #cfd6cf',
+                backgroundColor: '#f7f9f7',
+                color: '#2d4a3a',
+                fontSize: '0.76rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              Copy English baseline
+            </button>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
@@ -304,6 +451,46 @@ export function TranslationManager({
                 style={{ width: '100%', padding: '0.5rem 0.7rem', borderRadius: '4px', border: '1px solid #d4cfc3', resize: 'vertical' }}
               />
             </div>
+
+            {profile.education.note && (
+              <div>
+                <label
+                  htmlFor={`trans-edunote-${editingLocale}`}
+                  style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.25rem' }}
+                >
+                  Translated Education Note
+                </label>
+                <input
+                  id={`trans-edunote-${editingLocale}`}
+                  type="text"
+                  maxLength={1500}
+                  value={editingTrans.educationNote || ''}
+                  placeholder={profile.education.note}
+                  onChange={(e) => updateTranslationField('educationNote', e.target.value)}
+                  style={{ width: '100%', padding: '0.5rem 0.7rem', borderRadius: '4px', border: '1px solid #d4cfc3' }}
+                />
+              </div>
+            )}
+
+            {profile.learning && (
+              <div>
+                <label
+                  htmlFor={`trans-learning-${editingLocale}`}
+                  style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.25rem' }}
+                >
+                  Translated Currently Exploring
+                </label>
+                <input
+                  id={`trans-learning-${editingLocale}`}
+                  type="text"
+                  maxLength={2000}
+                  value={editingTrans.learning || ''}
+                  placeholder={profile.learning}
+                  onChange={(e) => updateTranslationField('learning', e.target.value)}
+                  style={{ width: '100%', padding: '0.5rem 0.7rem', borderRadius: '4px', border: '1px solid #d4cfc3' }}
+                />
+              </div>
+            )}
 
             {/* Project translations */}
             {profile.projects.length > 0 && (
@@ -348,6 +535,28 @@ export function TranslationManager({
                       </div>
                     );
                   })}
+                </div>
+              </div>
+            )}
+
+            {/* Highlight translations */}
+            {profile.highlights.length > 0 && (
+              <div style={{ marginTop: '0.5rem' }}>
+                <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#35433b', marginBottom: '0.4rem' }}>
+                  Highlights Translations ({profile.highlights.length})
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                  {profile.highlights.map((hl, hIdx) => (
+                    <input
+                      key={`${hIdx}-${hl.slice(0, 12)}`}
+                      type="text"
+                      maxLength={2000}
+                      value={editingTrans.highlights?.[hIdx] || ''}
+                      placeholder={hl}
+                      onChange={(e) => updateHighlightTranslation(hIdx, e.target.value)}
+                      style={{ width: '100%', padding: '0.4rem 0.6rem', borderRadius: '4px', border: '1px solid #d8d3c7', fontSize: '0.82rem' }}
+                    />
+                  ))}
                 </div>
               </div>
             )}

@@ -23,6 +23,15 @@ function isSafeHttpUrl(raw: string): boolean {
   }
 }
 
+function isSafeImageSource(raw: string): boolean {
+  const value = raw.trim();
+  if (!value) return true;
+  if (value.startsWith('/') && !value.startsWith('//')) {
+    return !/[<>"'`]/.test(value);
+  }
+  return isSafeHttpUrl(value);
+}
+
 function isValidEmail(raw: string): boolean {
   const value = raw.trim();
   if (!value) return true; // optional
@@ -142,6 +151,44 @@ export function validatePublishableDraft(
       return {
         ok: false,
         error: `Project “${project.title || 'Untitled'}” has an unsafe or invalid link.`,
+        code: 'invalid_links',
+      };
+    }
+    if (project.imageUrl && !isSafeImageSource(project.imageUrl)) {
+      return {
+        ok: false,
+        error: `Project “${project.title || 'Untitled'}” has an unsafe or invalid image URL.`,
+        code: 'invalid_links',
+      };
+    }
+    if (project.embedUrl && !isSafeHttpUrl(project.embedUrl)) {
+      return {
+        ok: false,
+        error: `Project “${project.title || 'Untitled'}” has an unsafe or invalid embed URL.`,
+        code: 'invalid_links',
+      };
+    }
+    if (project.githubUrl && !isSafeHttpUrl(project.githubUrl)) {
+      return {
+        ok: false,
+        error: `Project “${project.title || 'Untitled'}” has an unsafe or invalid GitHub URL.`,
+        code: 'invalid_links',
+      };
+    }
+    if (project.caseStudy?.liveDemoUrl && !isSafeHttpUrl(project.caseStudy.liveDemoUrl)) {
+      return {
+        ok: false,
+        error: `Project “${project.title || 'Untitled'}” has an unsafe or invalid live demo URL.`,
+        code: 'invalid_links',
+      };
+    }
+  }
+
+  for (const rec of profile.recommendations || []) {
+    if (rec.link && !isSafeHttpUrl(rec.link)) {
+      return {
+        ok: false,
+        error: `Recommendation from “${rec.author || 'Anonymous'}” has an unsafe or invalid link.`,
         code: 'invalid_links',
       };
     }

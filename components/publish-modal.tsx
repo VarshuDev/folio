@@ -5,6 +5,8 @@ import type { User } from '@supabase/supabase-js';
 import { Icon } from '@/components/icon';
 import { suggestSlug, validateSlug } from '@/lib/publishing/slug';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
+import { getClientAuthHeaders } from '@/lib/supabase/client-auth';
+import { sanitizeDomainInput, CANONICAL_CNAME_TARGET, CANONICAL_A_TARGET, type DomainDnsCheckResult } from '@/lib/domain-shared';
 import { ShareModal } from '@/components/share-modal';
 import type { DesignConfig, ProfileDocument } from '@/lib/profile-schema';
 import type { PublishResult } from '@/lib/publishing/types';
@@ -15,6 +17,7 @@ interface PublishModalProps {
   user: User | null;
   profile: ProfileDocument;
   design: DesignConfig;
+  onDesignChange?: (design: DesignConfig) => void;
   isPublished: boolean;
   publishedSlug: string | null;
   publishedAt: string | null;
@@ -38,6 +41,7 @@ export function PublishModal({
   user,
   profile,
   design,
+  onDesignChange,
   isPublished,
   publishedSlug,
   publishedAt,
@@ -55,6 +59,11 @@ export function PublishModal({
   const [successInfo, setSuccessInfo] = useState<{ url: string; slug: string } | null>(null);
   const [localDevUserId, setLocalDevUserId] = useState<string | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [showCustomDomain, setShowCustomDomain] = useState(false);
+  const [domainInput, setDomainInput] = useState('');
+  const [verifyingDns, setVerifyingDns] = useState(false);
+  const [dnsResult, setDnsResult] = useState<DomainDnsCheckResult | null>(null);
+  const [dnsError, setDnsError] = useState<string | null>(null);
 
   const prevOpenRef = useRef(false);
 
@@ -64,6 +73,10 @@ export function PublishModal({
       setErrorMessage(null);
       setSuccessInfo(null);
       setConfirmingUnpublish(false);
+      setDnsResult(null);
+      setDnsError(null);
+      setDomainInput(design.customDomain || '');
+      setShowCustomDomain(Boolean(design.customDomain));
       if (publishedSlug) {
         setSlug(publishedSlug);
       } else {
@@ -72,7 +85,7 @@ export function PublishModal({
       setSlugTouched(false);
     }
     prevOpenRef.current = isOpen;
-  }, [isOpen, publishedSlug, profile.basics.name]);
+  }, [isOpen, publishedSlug, profile.basics.name, design.customDomain]);
 
   // Handle Escape key to safely close
   useEffect(() => {
@@ -96,23 +109,41 @@ export function PublishModal({
   const isSlugChanged = isPublished && publishedSlug && slug !== publishedSlug && slugValidation.ok;
 
   async function getAuthHeaders(): Promise<Record<string, string>> {
-    const supabase = getSupabaseBrowserClient();
-    if (supabase) {
-      const sessionData = await supabase.auth.getSession();
-      const token = sessionData.data.session?.access_token;
-      if (token) {
-        return { Authorization: `Bearer ${token}` };
-      }
-    }
-    const devId = user?.id || localDevUserId || (typeof window !== 'undefined' ? window.sessionStorage.getItem('folio_dev_user') : null);
-    if (devId) {
-      return {
-        Authorization: `Bearer test-${devId}`,
-        'x-folio-test-user-id': devId,
-      };
-    }
-    return {};
+    return getClientAuthHeaders(user?.id || localDevUserId);
   }
+
+  const handleVerifyDns = async () => {
+    const clean = sanitizeDomainInput(domainInput);
+    if (!clean) {
+      setDnsError('Please enter a valid domain name such as portfolio.yourdomain.com.');
+      setDnsResult(null);
+      return;
+    }
+
+    setVerifyingDns(true);
+    setDnsError(null);
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch(`/api/portfolio/domain/verify?domain=${encodeURIComponent(clean)}`, {
+        headers,
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setDnsError(data.error || 'Could not check DNS records.');
+        setDnsResult(null);
+      } else {
+        setDnsResult(data.result);
+        setDomainInput(clean);
+        if (onDesignChange) {
+          onDesignChange({ ...design, customDomain: clean });
+        }
+      }
+    } catch {
+      setDnsError('Network error while checking DNS.');
+    } finally {
+      setVerifyingDns(false);
+    }
+  };
 
   const handlePublish = async () => {
     if (!profile.basics.name.trim()) {
@@ -124,6 +155,22 @@ export function PublishModal({
       setErrorMessage(slugValidation.error);
       return;
     }
+
+    const trimmedDomain = domainInput.trim();
+    let cleanedCustomDomain: string | undefined = undefined;
+    if (trimmedDomain) {
+      const validDomain = sanitizeDomainInput(trimmedDomain);
+      if (!validDomain) {
+        setErrorMessage('Custom domain format is invalid (e.g. portfolio.yourdomain.com). Clear or fix it to publish.');
+        return;
+      }
+      cleanedCustomDomain = validDomain;
+    }
+
+    const nextDesign: DesignConfig = {
+      ...design,
+      customDomain: cleanedCustomDomain,
+    };
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       setErrorMessage('You appear to be offline. Your draft is safe. Please check your connection and try again.');
@@ -144,7 +191,7 @@ export function PublishModal({
         body: JSON.stringify({
           slug: slugValidation.slug,
           profile,
-          design,
+          design: nextDesign,
         }),
       });
 
@@ -161,6 +208,10 @@ export function PublishModal({
         return;
       }
 
+      if (onDesignChange) {
+        onDesignChange(nextDesign);
+      }
+
       setSuccessInfo({ url: data.url, slug: data.slug });
       onPublicationChange({
         isPublished: true,
@@ -169,7 +220,7 @@ export function PublishModal({
         url: data.url,
         hasUnpublishedChanges: false,
         publishedProfile: profile,
-        publishedDesign: design,
+        publishedDesign: nextDesign,
       });
       onToast('Portfolio published successfully!');
     } catch {
@@ -513,6 +564,89 @@ export function PublishModal({
               {isSlugChanged && (
                 <div style={{ color: '#9c6615', fontSize: '11px', marginTop: '4px' }}>
                   Notice: Publishing will move your portfolio to /p/{slug}. The previous address /p/{publishedSlug} will no longer be active.
+                </div>
+              )}
+            </div>
+
+            {/* Custom Domain & DNS Diagnostics */}
+            <div style={{ marginTop: '14px', border: '1px solid #e3e2da', borderRadius: '8px', background: '#faf9f5', overflow: 'hidden' }}>
+              <button
+                type="button"
+                onClick={() => setShowCustomDomain((open) => !open)}
+                aria-expanded={showCustomDomain}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '9px 12px',
+                  border: 'none',
+                  background: 'transparent',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: '#2d3731',
+                  cursor: 'pointer',
+                }}
+              >
+                <span>Custom domain &amp; DNS diagnostics {design.customDomain ? `(${design.customDomain})` : '(optional)'}</span>
+                <span aria-hidden="true">{showCustomDomain ? '−' : '+'}</span>
+              </button>
+              {showCustomDomain && (
+                <div style={{ padding: '0 12px 12px', borderTop: '1px solid #eceae0' }}>
+                  <div style={{ display: 'flex', gap: '6px', marginTop: '10px' }}>
+                    <input
+                      type="text"
+                      value={domainInput}
+                      onChange={(e) => {
+                        setDomainInput(e.target.value);
+                        setDnsError(null);
+                      }}
+                      placeholder="portfolio.yourdomain.com"
+                      aria-label="Custom domain hostname"
+                      style={{
+                        flex: 1,
+                        border: '1px solid #d7dcd4',
+                        borderRadius: '6px',
+                        padding: '6px 9px',
+                        fontSize: '12px',
+                        fontFamily: 'monospace',
+                        background: '#fff',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="button secondary small"
+                      onClick={handleVerifyDns}
+                      disabled={verifyingDns || !domainInput.trim()}
+                      style={{ minHeight: '32px', padding: '5px 10px', fontSize: '11px' }}
+                    >
+                      {verifyingDns ? 'Checking…' : 'Verify DNS'}
+                    </button>
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#647067', marginTop: '6px', lineHeight: 1.45 }}>
+                    Point a <strong>CNAME</strong> record to <code>{CANONICAL_CNAME_TARGET}</code> (or an <strong>A</strong> record to <code>{CANONICAL_A_TARGET}</code>).
+                  </div>
+                  {dnsError && (
+                    <div style={{ marginTop: '6px', padding: '6px 8px', borderRadius: '5px', background: '#fff0ee', border: '1px solid #f4c6be', color: '#a8331e', fontSize: '11px' }}>
+                      {dnsError}
+                    </div>
+                  )}
+                  {dnsResult && (
+                    <div
+                      style={{
+                        marginTop: '6px',
+                        padding: '7px 9px',
+                        borderRadius: '6px',
+                        fontSize: '11px',
+                        background: dnsResult.status === 'valid' ? '#edf6f0' : '#fff9ea',
+                        border: `1px solid ${dnsResult.status === 'valid' ? '#b8d7c3' : '#ead49d'}`,
+                        color: dnsResult.status === 'valid' ? '#1f5b3a' : '#7b5816',
+                      }}
+                    >
+                      <strong>{dnsResult.status === 'valid' ? `✓ Connected (${dnsResult.configuredType})` : 'DNS Attention Needed'}:</strong>{' '}
+                      {dnsResult.message}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

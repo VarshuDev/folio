@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { SECTION_LABELS, resolveLocalizedProfile, type DesignConfig, type ProfileDocument, type SectionKey, type TemplateId } from '@/lib/profile-schema';
+import { SECTION_LABELS, getLocalizedSectionLabel, resolveLocalizedProfile, type DesignConfig, type ProfileDocument, type SectionKey, type TemplateId } from '@/lib/profile-schema';
 import { CorePortfolio } from './core-portfolio';
 import { GitHubStatsBadge } from './github-stats-badge';
 import { CaseStudyProvider, useCaseStudy } from './case-study-provider';
@@ -1003,8 +1003,19 @@ export function PortfolioRenderer({ profile, design }: { profile: ProfileDocumen
     [profile, activeLocale]
   );
 
-  const switcher = design.locales && design.locales.length > 1 ? (
-    <div style={{ position: 'absolute', top: '14px', right: '16px', zIndex: 60 }} className="portfolio-lang-float">
+  const isNonEnglish = activeLocale.toLowerCase().split('-')[0] !== 'en';
+  const switcherBar = design.locales && design.locales.length > 1 ? (
+    <div
+      className="portfolio-lang-bar"
+      style={{
+        display: 'flex',
+        justifyContent: 'flex-end',
+        alignItems: 'center',
+        padding: '8px 16px',
+        background: design.colorMode === 'dark' ? '#171b19' : 'rgba(247, 246, 241, 0.92)',
+        borderBottom: design.colorMode === 'dark' ? '1px solid #2b322e' : '1px solid rgba(0, 0, 0, 0.06)',
+      }}
+    >
       <LanguageSwitcher
         locales={design.locales}
         activeLocale={activeLocale}
@@ -1016,9 +1027,9 @@ export function PortfolioRenderer({ profile, design }: { profile: ProfileDocumen
   const id = design.templateId;
   if (id === 'minimal' || id === 'editorial' || id === 'project') {
     return (
-      <div style={{ position: 'relative' }}>
-        {switcher}
-        <CorePortfolio profile={currentProfile} design={design} />
+      <div lang={activeLocale}>
+        {switcherBar}
+        <CorePortfolio profile={currentProfile} design={design} locale={activeLocale} />
       </div>
     );
   }
@@ -1057,7 +1068,9 @@ export function PortfolioRenderer({ profile, design }: { profile: ProfileDocumen
         <span>{currentProfile.basics.name ? currentProfile.basics.name.split(' ')[0] : 'YOUR NAME'}</span>
         {sections.length > 0 && <nav className="main-nav-links" aria-label="Portfolio sections">
           {sections.map((section) => {
-            const label = SECTION_LABELS.find((item) => item.key === section)?.label ?? section;
+            const label = isNonEnglish
+              ? getLocalizedSectionLabel(section, activeLocale)
+              : (SECTION_LABELS.find((item) => item.key === section)?.label ?? section);
             return <a href={`#${sectionAnchorId(id, section)}`} key={section}>{label}</a>;
           })}
         </nav>}
@@ -1065,12 +1078,14 @@ export function PortfolioRenderer({ profile, design }: { profile: ProfileDocumen
       <TemplateHero id={id} profile={currentProfile} name={name} role={role}/>
       <div className={`main-sections main-sections--${id}`}>
         {sections.length === 0 ? <div className="main-empty"><h2>Your story starts here.</h2><p>Add a few details and this page will take shape.</p></div> : sections.map((section, index) => {
-          const label = SECTION_LABELS.find((item) => item.key === section)?.label ?? section;
-          const sectionTitle = section === 'about'
-            ? 'A little about me.'
-            : section === 'projects'
-              ? 'Selected work.'
-              : label;
+          const baseLabel = SECTION_LABELS.find((item) => item.key === section)?.label ?? section;
+          const sectionTitle = isNonEnglish
+            ? getLocalizedSectionLabel(section, activeLocale)
+            : section === 'about'
+              ? 'A little about me.'
+              : section === 'projects'
+                ? 'Selected work.'
+                : baseLabel;
           return <section className={`main-section main-section--${section}`} data-section={section} id={sectionAnchorId(id, section)} key={section}>
             <SectionLabel section={section} index={index}/>
             <div className="main-section-content">
@@ -1086,8 +1101,8 @@ export function PortfolioRenderer({ profile, design }: { profile: ProfileDocumen
 
   return (
     <CaseStudyProvider projects={currentProfile.projects}>
-      <div style={{ position: 'relative' }}>
-        {switcher}
+      <div lang={activeLocale}>
+        {switcherBar}
         <div className={`portfolio-customizer-root ${customizer.className}`.trim()} style={customizer.style}>
           {content}
         </div>

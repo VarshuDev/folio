@@ -1,8 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { authenticateServerRequest } from '@/lib/publishing/auth';
 import { getEndorsementRepository, EndorsementInviteCreateSchema } from '@/lib/endorsements/repository';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await authenticateServerRequest(req);
+    if (!auth.ok) {
+      return NextResponse.json(
+        { ok: false, error: auth.error, code: 'unauthenticated' },
+        { status: 401 }
+      );
+    }
+
     const body = await req.json();
     const parsed = EndorsementInviteCreateSchema.safeParse(body);
     if (!parsed.success) {
@@ -14,6 +25,7 @@ export async function POST(req: NextRequest) {
 
     const repo = getEndorsementRepository();
     const invite = await repo.createInvite(
+      auth.userId,
       parsed.data.portfolioSlug,
       parsed.data.creatorName,
       parsed.data.validDays

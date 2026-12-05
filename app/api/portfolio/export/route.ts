@@ -9,6 +9,7 @@ export async function GET(request: NextRequest) {
   try {
     const slug = request.nextUrl.searchParams.get('slug');
     const format = (request.nextUrl.searchParams.get('format') || 'html') as 'html' | 'zip' | 'resume';
+    const locale = request.nextUrl.searchParams.get('locale') || undefined;
 
     if (!slug) {
       return NextResponse.json({ error: 'Missing slug parameter' }, { status: 400 });
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (format === 'resume') {
-      const exportResult = exportResume(publication.profile, slug);
+      const exportResult = exportResume(publication.profile, slug, locale);
       const isDownload = request.nextUrl.searchParams.get('download') === 'true';
       return new NextResponse(new Uint8Array(exportResult.buffer), {
         status: 200,
@@ -38,7 +39,8 @@ export async function GET(request: NextRequest) {
       publication.profile,
       publication.design,
       slug,
-      format
+      format,
+      locale
     );
 
     return new NextResponse(new Uint8Array(exportResult.buffer), {
@@ -67,6 +69,7 @@ export async function POST(request: NextRequest) {
       portfolioConfig,
       slug = 'my-portfolio',
       format = 'html',
+      locale,
     } = body as {
       files?: Array<{ path: string; content: string }>;
       profile?: ProfileDocument;
@@ -74,6 +77,7 @@ export async function POST(request: NextRequest) {
       portfolioConfig?: PortfolioConfig;
       slug?: string;
       format?: 'html' | 'zip' | 'resume';
+      locale?: string;
     };
 
     // If an explicit list of files is provided (e.g. from Advanced Project Inspector), zip them directly
@@ -96,7 +100,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (format === 'resume') {
-      const exportResult = exportResume(profile, slug);
+      const exportResult = exportResume(profile, slug, locale);
       return new NextResponse(new Uint8Array(exportResult.buffer), {
         status: 200,
         headers: {
@@ -111,7 +115,7 @@ export async function POST(request: NextRequest) {
 
     const exportResult = isAdvanced
       ? exportAdvancedPortfolio(profile, portfolioConfig.advanced!, slug)
-      : exportSimplePortfolio(profile, design, slug, format);
+      : exportSimplePortfolio(profile, design, slug, format, locale);
 
     return new NextResponse(new Uint8Array(exportResult.buffer), {
       status: 200,

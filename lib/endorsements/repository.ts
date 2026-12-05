@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 
 export interface EndorsementInvite {
   token: string;
+  ownerId: string;
   portfolioSlug: string;
   creatorName: string;
   createdAt: string;
@@ -13,6 +14,7 @@ export interface EndorsementInvite {
 export interface EndorsementSubmission {
   id: string;
   token: string;
+  ownerId: string;
   portfolioSlug: string;
   author: string;
   role: string;
@@ -40,6 +42,7 @@ export const EndorsementSubmitSchema = z.object({
 
 export interface IEndorsementRepository {
   createInvite(
+    ownerId: string,
     portfolioSlug: string,
     creatorName?: string,
     validDays?: number
@@ -52,14 +55,16 @@ export interface IEndorsementRepository {
     | { ok: true; submission: EndorsementSubmission }
     | { ok: false; error: string; code: 'invalid_token' | 'expired' | 'rate_limited' | 'validation_failed' }
   >;
-  listSubmissions(
-    portfolioSlug: string,
+  listSubmissionsForOwner(
+    ownerId: string,
+    portfolioSlug?: string,
     status?: 'pending' | 'approved' | 'rejected'
   ): Promise<EndorsementSubmission[]>;
-  updateSubmissionStatus(
+  updateSubmissionStatusForOwner(
     submissionId: string,
+    ownerId: string,
     status: 'approved' | 'rejected'
-  ): Promise<boolean>;
+  ): Promise<'updated' | 'not_found' | 'forbidden'>;
   clear(): void;
 }
 
@@ -75,6 +80,7 @@ export class InMemoryEndorsementRepository implements IEndorsementRepository {
   }
 
   async createInvite(
+    ownerId: string,
     portfolioSlug: string,
     creatorName: string = 'Portfolio Creator',
     validDays: number = 30
@@ -85,6 +91,7 @@ export class InMemoryEndorsementRepository implements IEndorsementRepository {
 
     const invite: EndorsementInvite = {
       token,
+      ownerId,
       portfolioSlug: portfolioSlug.toLowerCase(),
       creatorName,
       createdAt: now.toISOString(),
@@ -165,6 +172,7 @@ export class InMemoryEndorsementRepository implements IEndorsementRepository {
     const submission: EndorsementSubmission = {
       id: randomUUID(),
       token: invite.token,
+      ownerId: invite.ownerId,
       portfolioSlug: invite.portfolioSlug,
       author: parsed.data.author.trim(),
       role: parsed.data.role.trim(),
@@ -179,36 +187,38 @@ export class InMemoryEndorsementRepository implements IEndorsementRepository {
     return { ok: true, submission };
   }
 
-  async listSubmissions(
-    portfolioSlug: string,
+  async listSubmissionsForOwner(
+    ownerId: string,
+    portfolioSlug?: string,
     status?: 'pending' | 'approved' | 'rejected'
   ): Promise<EndorsementSubmission[]> {
-    const targetSlug = portfolioSlug.toLowerCase();
+    const targetSlug = portfolioSlug ? portfolioSlug.toLowerCase() : null;
     const results: EndorsementSubmission[] = [];
 
     for (const sub of this.submissions.values()) {
-      if (sub.portfolioSlug === targetSlug) {
-        if (!status || sub.status === status) {
-          results.push(sub);
-        }
-      }
+      if (sub.ownerId !== ownerId) continue;
+      if (targetSlug && sub.portfolioSlug !== targetSlug) continue;
+      if (status && sub.status !== status) continue;
+      results.push(sub);
     }
 
     return results.sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
   }
 
-  async updateSubmissionStatus(
+  async updateSubmissionStatusForOwner(
     submissionId: string,
+    ownerId: string,
     status: 'approved' | 'rejected'
-  ): Promise<boolean> {
+  ): Promise<'updated' | 'not_found' | 'forbidden'> {
     const sub = this.submissions.get(submissionId);
-    if (!sub) return false;
+    if (!sub) return 'not_found';
+    if (sub.ownerId !== ownerId) return 'forbidden';
     sub.status = status;
-    return true;
+    return 'updated';
   }
 }
 
-// Global singleton instance
+// Global singleton instance persisted across Next.js route worker reloads
 const globalForEndorsements = globalThis as unknown as {
   endorsementRepo?: IEndorsementRepository;
 };

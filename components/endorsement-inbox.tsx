@@ -1,11 +1,14 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import type { EndorsementSubmission } from '@/lib/endorsements/repository';
+import { getClientAuthHeaders } from '@/lib/supabase/client-auth';
 
 interface EndorsementInboxProps {
   portfolioSlug: string;
   creatorName: string;
+  userId?: string | null;
+  onSignIn?: () => void;
   onApprove: (rec: { author: string; role: string; company: string; text: string; link: string }) => void;
   onToast: (msg: string) => void;
 }
@@ -13,45 +16,77 @@ interface EndorsementInboxProps {
 export function EndorsementInbox({
   portfolioSlug,
   creatorName,
+  userId,
+  onSignIn,
   onApprove,
   onToast,
 }: EndorsementInboxProps) {
   const [submissions, setSubmissions] = useState<EndorsementSubmission[]>([]);
   const [loading, setLoading] = useState(false);
+  const [authRequired, setAuthRequired] = useState(false);
   const [generatingLink, setGeneratingLink] = useState(false);
   const [inviteLink, setInviteLink] = useState<string | null>(null);
 
   const targetSlug = (portfolioSlug || 'creator').toLowerCase();
 
-  const loadSubmissions = () => {
+  const loadSubmissions = useCallback(async () => {
     setLoading(true);
-    fetch(`/api/portfolio/endorsements/list?slug=${encodeURIComponent(targetSlug)}&status=pending`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.ok && Array.isArray(data.submissions)) {
-          setSubmissions(data.submissions);
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  };
+    try {
+      const headers = await getClientAuthHeaders(userId);
+      if (!headers.Authorization) {
+        setAuthRequired(true);
+        setSubmissions([]);
+        return;
+      }
+      setAuthRequired(false);
+      const res = await fetch(
+        `/api/portfolio/endorsements/list?slug=${encodeURIComponent(targetSlug)}&status=pending`,
+        { headers }
+      );
+      if (res.status === 401) {
+        setAuthRequired(true);
+        return;
+      }
+      const data = await res.json();
+      if (data.ok && Array.isArray(data.submissions)) {
+        setSubmissions(data.submissions);
+      }
+    } catch {
+      // ignore transient network errors
+    } finally {
+      setLoading(false);
+    }
+  }, [targetSlug, userId]);
 
   useEffect(() => {
-    loadSubmissions();
-  }, [targetSlug]);
+    void loadSubmissions();
+  }, [loadSubmissions]);
 
   const handleGenerateInvite = async () => {
     setGeneratingLink(true);
     try {
+      const authHeaders = await getClientAuthHeaders(userId);
+      if (!authHeaders.Authorization) {
+        setAuthRequired(true);
+        onToast('Sign in to generate private endorsement invite links.');
+        return;
+      }
+
       const res = await fetch('/api/portfolio/endorsements/invite', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({
           portfolioSlug: targetSlug,
           creatorName: creatorName || 'Portfolio Creator',
           validDays: 30,
         }),
       });
+      if (res.status === 401) {
+        setAuthRequired(true);
+        onToast('Session expired. Please sign in again.');
+        return;
+      }
+
       const data = await res.json();
       if (data.ok && data.inviteUrl) {
         const fullUrl = `${window.location.origin}${data.inviteUrl}`;
@@ -59,7 +94,7 @@ export function EndorsementInbox({
         await navigator.clipboard.writeText(fullUrl).catch(() => {});
         onToast('Private endorsement invitation link copied to clipboard!');
       } else {
-        onToast('Failed to create invitation link.');
+        onToast(data.error || 'Failed to create invitation link.');
       }
     } catch {
       onToast('Network error generating invite link.');
@@ -70,9 +105,10 @@ export function EndorsementInbox({
 
   const handleAction = async (submission: EndorsementSubmission, status: 'approved' | 'rejected') => {
     try {
+      const authHeaders = await getClientAuthHeaders(userId);
       const res = await fetch('/api/portfolio/endorsements/action', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({ submissionId: submission.id, status }),
       });
       const data = await res.json();
@@ -90,6 +126,8 @@ export function EndorsementInbox({
           onToast('Endorsement declined.');
         }
         setSubmissions((current) => current.filter((s) => s.id !== submission.id));
+      } else {
+        onToast(data.error || 'Action failed.');
       }
     } catch {
       onToast('Action failed. Please try again.');
@@ -126,24 +164,66 @@ export function EndorsementInbox({
             Invite colleagues, mentors, or professors to submit a quote for your portfolio.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleGenerateInvite}
-          disabled={generatingLink}
+        <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center' }}>
+          {!authRequired && (
+            <button
+              type="button"
+              onClick={() => void loadSubmissions()}
+              disabled={loading}
+              style={{
+                padding: '0.45rem 0.7rem',
+                borderRadius: '6px',
+                border: '1px solid #c6d5cc',
+                backgroundColor: '#ffffff',
+                color: '#2c4a39',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                cursor: loading ? 'wait' : 'pointer',
+              }}
+              aria-label="Refresh pending endorsements"
+            >
+              {loading ? 'Checking...' : 'Refresh'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={authRequired && onSignIn ? onSignIn : handleGenerateInvite}
+            disabled={generatingLink}
+            style={{
+              padding: '0.45rem 0.85rem',
+              borderRadius: '6px',
+              border: '1px solid #1f5f3e',
+              backgroundColor: '#1f5f3e',
+              color: '#fff',
+              fontSize: '0.82rem',
+              fontWeight: 600,
+              cursor: generatingLink ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {authRequired
+              ? 'Sign in to invite'
+              : generatingLink
+              ? 'Creating...'
+              : '+ Invite an Endorsement'}
+          </button>
+        </div>
+      </div>
+
+      {authRequired && (
+        <div
           style={{
-            padding: '0.45rem 0.85rem',
+            marginBottom: '0.5rem',
+            padding: '0.55rem 0.75rem',
             borderRadius: '6px',
-            border: '1px solid #1f5f3e',
-            backgroundColor: '#1f5f3e',
-            color: '#fff',
-            fontSize: '0.82rem',
-            fontWeight: 600,
-            cursor: generatingLink ? 'not-allowed' : 'pointer',
+            backgroundColor: '#fff',
+            border: '1px solid #dce5df',
+            fontSize: '0.78rem',
+            color: '#4c5d53',
           }}
         >
-          {generatingLink ? 'Creating...' : '+ Invite an Endorsement'}
-        </button>
-      </div>
+          Sign in to your account to generate private recommendation links and review submissions in your inbox.
+        </div>
+      )}
 
       {inviteLink && (
         <div

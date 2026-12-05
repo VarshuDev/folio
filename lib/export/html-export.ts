@@ -1,4 +1,12 @@
-import { createDefaultDesign, type ProfileDocument, type DesignConfig } from '@/lib/profile-schema';
+import {
+  createDefaultDesign,
+  getLocalizedSectionLabel,
+  resolveLocalizedProfile,
+  safeExternalUrl,
+  type ProfileDocument,
+  type DesignConfig,
+} from '@/lib/profile-schema';
+import { detectEmbedProvider } from '@/lib/projects/embeds';
 import { getTemplateMeta } from '@/lib/template-catalog';
 import { ACCENT_PRESETS, normalizeHexColor } from '@/lib/theme-customizer';
 
@@ -11,16 +19,29 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function safeImageHref(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !/[<>"'`]/.test(trimmed)) {
+    return trimmed;
+  }
+  return safeExternalUrl(trimmed);
+}
+
 /**
  * Compiles a Simple mode portfolio into a clean, standalone, self-contained HTML page.
  * All core responsive CSS styles are inlined so it renders flawlessly offline or hosted on GitHub Pages/Netlify.
  */
 export function generateStandalonePortfolioHtml(
-  profile: ProfileDocument,
+  rawProfile: ProfileDocument,
   design?: DesignConfig,
-  slug = 'portfolio'
+  _slug = 'portfolio',
+  locale?: string
 ): string {
   const activeDesign = design || createDefaultDesign();
+  const activeLocale = (locale || activeDesign.defaultLocale || activeDesign.locales?.[0] || 'en').trim() || 'en';
+  const profile = resolveLocalizedProfile(rawProfile, activeLocale);
   const meta = getTemplateMeta(activeDesign.templateId || 'minimal-clean');
   const name = escapeHtml(profile.basics?.name || 'Portfolio');
   const role = escapeHtml(profile.basics?.role || '');
@@ -68,22 +89,56 @@ export function generateStandalonePortfolioHtml(
   // Build Projects HTML
   let projectsHtml = '';
   if (visible.projects && projects && projects.length > 0) {
+    const projectsHeading = escapeHtml(getLocalizedSectionLabel('projects', activeLocale));
     projectsHtml = `
       <section class="section">
-        <h2 class="section-title">Projects &amp; Practice</h2>
+        <h2 class="section-title">${projectsHeading}</h2>
         <div class="projects-grid">
           ${projects
             .map((p) => {
-              const linkHtml = p.link
-                ? `<a href="${escapeHtml(p.link.startsWith('http') ? p.link : `https://${p.link}`)}" target="_blank" rel="noopener noreferrer" class="project-link">View Project ↗</a>`
+              const safeLink = safeExternalUrl(p.link);
+              const linkHtml = safeLink
+                ? `<a href="${escapeHtml(safeLink)}" target="_blank" rel="noopener noreferrer" class="project-link">View Project ↗</a>`
                 : '';
               const toolsHtml = p.tools
                 ? `<div class="project-tools">${escapeHtml(p.tools)}</div>`
                 : '';
+              const embedInfo = detectEmbedProvider(p.embedUrl);
+              const safeImg = safeImageHref(p.imageUrl);
+              const imgAlt = escapeHtml(p.imageAlt?.trim() || (p.title?.trim() ? `${p.title.trim()} screenshot` : 'Project screenshot'));
+
+              let mediaHtml = '';
+              if (embedInfo) {
+                const ratio = embedInfo.type === 'youtube' || embedInfo.type === 'vimeo' || embedInfo.type === 'loom' ? '16 / 9' : '4 / 3';
+                mediaHtml = `
+                  <div class="project-media project-embed" style="aspect-ratio: ${ratio};">
+                    <iframe
+                      src="${escapeHtml(embedInfo.embedUrl)}"
+                      title="${escapeHtml(p.title || 'Project')} preview"
+                      sandbox="allow-scripts allow-same-origin allow-presentation allow-forms allow-popups"
+                      loading="lazy"
+                      allowfullscreen
+                    ></iframe>
+                  </div>
+                `;
+              } else if (safeImg) {
+                mediaHtml = `
+                  <div class="project-media">
+                    <img src="${escapeHtml(safeImg)}" alt="${imgAlt}" loading="lazy" />
+                  </div>
+                `;
+              }
+
+              const statsHtml = p.githubStats && (p.githubStats.stars > 0 || p.githubStats.language)
+                ? `<div class="project-github-pill">${p.githubStats.language ? `<span>${escapeHtml(p.githubStats.language)}</span>` : ''}${p.githubStats.stars > 0 ? `<span>★ ${p.githubStats.stars}</span>` : ''}</div>`
+                : '';
+
               return `
                 <article class="project-card">
+                  ${mediaHtml}
                   <h3 class="project-title">${escapeHtml(p.title || 'Untitled Project')}</h3>
                   ${p.description ? `<p class="project-desc">${escapeHtml(p.description)}</p>` : ''}
+                  ${statsHtml}
                   ${toolsHtml}
                   ${linkHtml}
                 </article>
@@ -98,9 +153,10 @@ export function generateStandalonePortfolioHtml(
   // Build Skills HTML
   let skillsHtml = '';
   if (visible.skills && skills && skills.length > 0) {
+    const skillsHeading = escapeHtml(getLocalizedSectionLabel('skills', activeLocale));
     skillsHtml = `
       <section class="section">
-        <h2 class="section-title">Skills &amp; Tools</h2>
+        <h2 class="section-title">${skillsHeading}</h2>
         <div class="chips-wrap">
           ${skills.map((s) => `<span class="chip">${escapeHtml(s)}</span>`).join('')}
         </div>
@@ -111,9 +167,10 @@ export function generateStandalonePortfolioHtml(
   // Build Education HTML
   let educationHtml = '';
   if (visible.education && (education.college || education.degree)) {
+    const eduHeading = escapeHtml(getLocalizedSectionLabel('education', activeLocale));
     educationHtml = `
       <section class="section">
-        <h2 class="section-title">Education</h2>
+        <h2 class="section-title">${eduHeading}</h2>
         <div class="edu-card">
           <h3 class="edu-school">${escapeHtml(education.college || '')}</h3>
           <p class="edu-degree">${escapeHtml([education.degree, education.branch].filter(Boolean).join(' · '))}</p>
@@ -127,9 +184,10 @@ export function generateStandalonePortfolioHtml(
   // Build Highlights & Activities HTML
   let highlightsHtml = '';
   if (visible.highlights && (highlights?.length > 0 || activities?.length > 0)) {
+    const hlHeading = escapeHtml(getLocalizedSectionLabel('highlights', activeLocale));
     highlightsHtml = `
       <section class="section">
-        <h2 class="section-title">Highlights &amp; Activities</h2>
+        <h2 class="section-title">${hlHeading}</h2>
         ${
           highlights && highlights.length > 0
             ? `<ul class="list-wrap">${highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>`
@@ -207,7 +265,7 @@ export function generateStandalonePortfolioHtml(
   }
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${escapeHtml(activeLocale)}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -358,6 +416,38 @@ export function generateStandalonePortfolioHtml(
     }
     .project-link:hover {
       text-decoration: underline;
+    }
+    .project-media {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 6px;
+      overflow: hidden;
+      margin-bottom: 14px;
+      border: 1px solid var(--line);
+      background: rgba(0, 0, 0, 0.04);
+    }
+    .project-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .project-embed iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
+    .project-github-pill {
+      display: inline-flex;
+      gap: 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--accent-soft);
+      padding: 3px 9px;
+      border-radius: 99px;
+      margin-bottom: 10px;
     }
     .chips-wrap {
       display: flex;

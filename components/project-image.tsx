@@ -13,6 +13,13 @@ interface ProjectImageProps {
   style?: React.CSSProperties;
 }
 
+export function resolveProjectImageAlt(project: Pick<Project, 'imageAlt' | 'title'>): string {
+  const customAlt = project.imageAlt?.trim();
+  if (customAlt) return customAlt;
+  const title = project.title?.trim();
+  return title ? `${title} screenshot` : 'Project screenshot';
+}
+
 export function ProjectImage({
   project,
   className = '',
@@ -53,7 +60,7 @@ export function ProjectImage({
     return fallbackArt ? <>{fallbackArt}</> : null;
   }
 
-  const altText = project.imageAlt || project.title ? `${project.title} screenshot` : 'Project screenshot';
+  const altText = resolveProjectImageAlt(project);
 
   return (
     <>

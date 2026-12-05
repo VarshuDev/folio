@@ -1636,6 +1636,7 @@ export function AccountView() {
         user={effectiveUser}
         profile={activeProfile}
         design={activeDesign}
+        onDesignChange={setActiveDesign}
         isPublished={Boolean(accountData?.portfolio.isPublished)}
         publishedSlug={accountData?.portfolio.slug ?? null}
         publishedAt={accountData?.portfolio.publishedAt ?? null}

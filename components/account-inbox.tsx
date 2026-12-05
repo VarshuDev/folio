@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { ContactSubmission, ContactSubmissionStatus } from '@/lib/contact/types';
 import { Icon } from '@/components/icon';
+import { getClientAuthHeaders } from '@/lib/supabase/client-auth';
 
 export function AccountInbox() {
   const [submissions, setSubmissions] = useState<ContactSubmission[]>([]);
@@ -17,7 +18,8 @@ export function AccountInbox() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/portfolio/contact?status=${filter}`);
+      const headers = await getClientAuthHeaders();
+      const res = await fetch(`/api/portfolio/contact?status=${filter}`, { headers });
       const data = await res.json();
       if (res.ok && data.ok) {
         setSubmissions(data.submissions || []);
@@ -39,9 +41,10 @@ export function AccountInbox() {
   const handleUpdateStatus = async (id: string, newStatus: ContactSubmissionStatus) => {
     setMutatingId(id);
     try {
+      const authHeaders = await getClientAuthHeaders();
       const res = await fetch('/api/portfolio/contact', {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({ id, status: newStatus }),
       });
       if (res.ok) {
@@ -66,8 +69,10 @@ export function AccountInbox() {
     if (!confirm('Are you sure you want to delete this message?')) return;
     setMutatingId(id);
     try {
+      const headers = await getClientAuthHeaders();
       const res = await fetch(`/api/portfolio/contact?id=${id}`, {
         method: 'DELETE',
+        headers,
       });
       if (res.ok) {
         setSubmissions((prev) => prev.filter((s) => s.id !== id));

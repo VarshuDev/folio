@@ -1,10 +1,19 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { authenticateServerRequest } from '@/lib/publishing/auth';
 import { verifyDomainDns, sanitizeDomainInput } from '@/lib/domain-verifier';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
+    const auth = await authenticateServerRequest(request);
+    if (!auth.ok) {
+      return NextResponse.json(
+        { ok: false, error: auth.error, code: 'unauthenticated' },
+        { status: 401 }
+      );
+    }
+
     const rawDomain = request.nextUrl.searchParams.get('domain');
 
     if (!rawDomain) {

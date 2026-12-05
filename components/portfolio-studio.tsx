@@ -497,6 +497,7 @@ export function PortfolioStudio({ initialScreen = 'landing' }: { initialScreen?:
         user={mounted ? user : null}
         profile={profile}
         design={design}
+        onDesignChange={setDesign}
         isPublished={isPublished}
         publishedSlug={publishedSlug}
         publishedAt={publishedAt}

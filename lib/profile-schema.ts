@@ -70,6 +70,8 @@ export const ProfileTranslationSchema = z.object({
   role: z.string().max(180).optional(),
   about: z.string().max(3000).optional(),
   learning: z.string().max(2000).optional(),
+  educationNote: z.string().max(1500).optional(),
+  highlights: z.array(z.string().max(2000)).max(40).optional(),
   projects: z.record(z.string(), ProjectTranslationSchema).optional(),
 });
 
@@ -130,6 +132,7 @@ export const DesignConfigSchema = z.object({
   customAccentHex: z.string().max(30).optional(),
   socialTitle: z.string().max(120).optional(),
   socialDescription: z.string().max(240).optional(),
+  customDomain: z.string().max(253).optional(),
   locales: z.array(z.string().max(10)).max(10).optional(),
   defaultLocale: z.string().max(10).optional(),
 });
@@ -169,6 +172,24 @@ export const SUPPORTED_LOCALES: ReadonlyArray<{ code: string; name: string; nati
   { code: 'it', name: 'Italian', nativeName: 'Italiano' },
 ];
 
+export const LOCALIZED_SECTION_LABELS: Readonly<Record<string, Readonly<Record<SectionKey, string>>>> = {
+  en: { about: 'About', education: 'Education', skills: 'Skills', projects: 'Projects', highlights: 'Highlights', contact: 'Contact' },
+  es: { about: 'Sobre mí', education: 'Educación', skills: 'Habilidades', projects: 'Proyectos', highlights: 'Logros', contact: 'Contacto' },
+  fr: { about: 'À propos', education: 'Formation', skills: 'Compétences', projects: 'Projets', highlights: 'Distinctions', contact: 'Contact' },
+  de: { about: 'Über mich', education: 'Ausbildung', skills: 'Fähigkeiten', projects: 'Projekte', highlights: 'Erfolge', contact: 'Kontakt' },
+  ja: { about: '自己紹介', education: '学歴', skills: 'スキル', projects: 'プロジェクト', highlights: '実績', contact: '連絡先' },
+  zh: { about: '关于我', education: '教育背景', skills: '技能', projects: '项目', highlights: '亮点', contact: '联系' },
+  hi: { about: 'परिचय', education: 'शिक्षा', skills: 'कौशल', projects: 'प्रोजेक्ट्स', highlights: 'उपलब्धियां', contact: 'संपर्क' },
+  kn: { about: 'ಪರಿಚಯ', education: 'ಶಿಕ್ಷಣ', skills: 'ಕೌಶಲ್ಯಗಳು', projects: 'ಯೋಜನೆಗಳು', highlights: 'ಸಾಧನೆಗಳು', contact: 'ಸಂಪರ್ಕ' },
+  pt: { about: 'Sobre', education: 'Educação', skills: 'Habilidades', projects: 'Projetos', highlights: 'Destaques', contact: 'Contato' },
+  it: { about: 'Chi sono', education: 'Formazione', skills: 'Competenze', projects: 'Progetti', highlights: 'Risultati', contact: 'Contatti' },
+};
+
+export function getLocalizedSectionLabel(key: SectionKey, locale?: string | null): string {
+  const normalized = (locale || 'en').toLowerCase().split('-')[0];
+  return LOCALIZED_SECTION_LABELS[normalized]?.[key] || LOCALIZED_SECTION_LABELS.en[key];
+}
+
 export function resolveLocalizedProfile(
   profile: ProfileDocument,
   locale?: string | null
@@ -177,21 +198,33 @@ export function resolveLocalizedProfile(
     return profile;
   }
   const t = profile.translations[locale];
+  const translatedHighlights = t.highlights
+    ? profile.highlights.map((baseItem, idx) => {
+        const localized = t.highlights?.[idx]?.trim();
+        return localized ? localized : baseItem;
+      })
+    : profile.highlights;
+
   return {
     ...profile,
     basics: {
       ...profile.basics,
-      role: t.role || profile.basics.role,
-      about: t.about || profile.basics.about,
+      role: t.role?.trim() || profile.basics.role,
+      about: t.about?.trim() || profile.basics.about,
     },
-    learning: t.learning || profile.learning,
+    education: {
+      ...profile.education,
+      note: t.educationNote?.trim() || profile.education.note,
+    },
+    highlights: translatedHighlights,
+    learning: t.learning?.trim() || profile.learning,
     projects: profile.projects.map((proj) => {
       const projTrans = t.projects?.[proj.id];
       if (!projTrans) return proj;
       return {
         ...proj,
-        title: projTrans.title || proj.title,
-        description: projTrans.description || proj.description,
+        title: projTrans.title?.trim() || proj.title,
+        description: projTrans.description?.trim() || proj.description,
       };
     }),
   };

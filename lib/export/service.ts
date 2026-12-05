@@ -1,4 +1,4 @@
-import type { ProfileDocument, DesignConfig } from '@/lib/profile-schema';
+import { resolveLocalizedProfile, type ProfileDocument, type DesignConfig } from '@/lib/profile-schema';
 import type { AdvancedPortfolioConfig } from '@/lib/portfolio-mode';
 import { generateAdvancedProject } from '@/lib/advanced-generator';
 import { generateStandalonePortfolioHtml } from './html-export';
@@ -18,10 +18,11 @@ export function exportSimplePortfolio(
   profile: ProfileDocument,
   design?: DesignConfig,
   slug = 'portfolio',
-  format: 'html' | 'zip' = 'html'
+  format: 'html' | 'zip' = 'html',
+  locale?: string
 ): ExportResult {
   const cleanSlug = slug.toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || 'portfolio';
-  const html = generateStandalonePortfolioHtml(profile, design, cleanSlug);
+  const html = generateStandalonePortfolioHtml(profile, design, cleanSlug, locale);
 
   if (format === 'html') {
     return {
@@ -90,10 +91,12 @@ export function exportAdvancedPortfolio(
  */
 export function exportResume(
   profile: ProfileDocument,
-  slug = 'portfolio'
+  slug = 'portfolio',
+  locale?: string
 ): ExportResult {
   const cleanSlug = slug.toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || 'portfolio';
-  const html = generateAtsResumeHtml(profile, cleanSlug);
+  const resolvedProfile = locale ? resolveLocalizedProfile(profile, locale) : profile;
+  const html = generateAtsResumeHtml(resolvedProfile, cleanSlug);
   return {
     filename: `${cleanSlug}-resume.html`,
     mimeType: 'text/html; charset=utf-8',

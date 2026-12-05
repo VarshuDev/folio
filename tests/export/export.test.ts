@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
 import { createZipArchive, computeCrc32 } from '../../lib/export/zip';
 import { generateStandalonePortfolioHtml } from '../../lib/export/html-export';
-import { exportSimplePortfolio, exportAdvancedPortfolio } from '../../lib/export/service';
+import { exportSimplePortfolio, exportAdvancedPortfolio, exportResume } from '../../lib/export/service';
 import { createEmptyProfile, createDefaultDesign } from '../../lib/profile-schema';
 import { createDefaultAdvancedConfig, type AdvancedPortfolioConfig } from '../../lib/portfolio-mode';
 
@@ -163,4 +163,60 @@ test('exportAdvancedPortfolio bundles complete standalone Next.js project into Z
   assert.equal(zipText.includes('SUPABASE_SERVICE_ROLE_KEY'), false);
   assert.equal(zipText.includes('VERCEL_CLIENT_SECRET'), false);
   assert.equal(zipText.includes('FOLIO_AI_API_KEY'), false);
+});
+
+test('Standalone HTML and Resume exports include rich media, GitHub stats, and localized text', () => {
+  const profile = createEmptyProfile();
+  profile.basics.name = 'Elena Vance';
+  profile.basics.role = 'Distributed Systems Architect';
+  profile.basics.about = 'Building fault-tolerant databases.';
+  profile.projects = [
+    {
+      id: 'proj-embed',
+      title: 'Cluster Visualizer',
+      description: 'Live Raft consensus simulation',
+      tools: 'TypeScript, WebGL',
+      link: 'https://github.com/elena/raft',
+      embedUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      embedType: 'youtube',
+      githubStats: { stars: 420, forks: 35, language: 'Rust', updatedAt: '2026-11-01' },
+    },
+    {
+      id: 'proj-shot',
+      title: 'Telemetry Dashboard',
+      description: 'Sub-millisecond metrics explorer',
+      tools: 'Go, ClickHouse',
+      link: 'https://metrics.elena.dev',
+      imageUrl: 'https://cdn.example.com/metrics.png',
+      imageAlt: 'Real-time cluster telemetry graph',
+    },
+  ];
+  profile.translations = {
+    es: {
+      role: 'Arquitecta de Sistemas Distribuidos',
+      about: 'Construyendo bases de datos tolerantes a fallos.',
+      projects: {
+        'proj-embed': { title: 'Visualizador de Clúster', description: 'Simulación Raft en vivo' },
+      },
+    },
+  };
+
+  const design = { ...createDefaultDesign(), locales: ['en', 'es'], defaultLocale: 'en' };
+
+  const enHtml = generateStandalonePortfolioHtml(profile, design, 'elena');
+  assert.ok(enHtml.includes('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'));
+  assert.ok(enHtml.includes('★ 420'));
+  assert.ok(enHtml.includes('https://cdn.example.com/metrics.png'));
+  assert.ok(enHtml.includes('alt="Real-time cluster telemetry graph"'));
+
+  const esHtml = generateStandalonePortfolioHtml(profile, design, 'elena', 'es');
+  assert.ok(esHtml.includes('<html lang="es">'));
+  assert.ok(esHtml.includes('Arquitecta de Sistemas Distribuidos'));
+  assert.ok(esHtml.includes('Visualizador de Clúster'));
+  assert.ok(esHtml.includes('Proyectos'));
+
+  const esResume = exportResume(profile, 'elena', 'es');
+  const esResumeText = esResume.buffer.toString('utf8');
+  assert.ok(esResumeText.includes('Arquitecta de Sistemas Distribuidos'));
+  assert.ok(esResumeText.includes('Construyendo bases de datos tolerantes a fallos.'));
 });

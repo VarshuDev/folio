@@ -1,4 +1,5 @@
 import { getPublishingRepository } from '@/lib/publishing/repository';
+import { sanitizeDomainInput } from '@/lib/domain-shared';
 import { PortfolioRenderer } from '@/components/portfolio-renderer';
 import { AnalyticsTracker } from '@/components/analytics-tracker';
 import { ContactForm } from '@/components/contact-form';
@@ -32,13 +33,21 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     publication.design?.socialDescription?.trim() ||
     (role ? `${name} — ${role}` : (about ? (about.length > 160 ? about.slice(0, 157) + '...' : about) : `${name}'s portfolio`));
 
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://folio.site';
+  const customHost = sanitizeDomainInput(publication.design?.customDomain || '');
+  const canonicalUrl = customHost ? `https://${customHost}` : `${baseUrl}/p/${slug}`;
+
   return {
     title,
     description,
+    alternates: {
+      canonical: canonicalUrl,
+    },
     openGraph: {
       title,
       description,
       type: 'profile',
+      url: canonicalUrl,
     },
     twitter: {
       card: 'summary_large_image',
@@ -50,9 +59,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export function generatePortfolioJsonLd(publication: NonNullable<Awaited<ReturnType<ReturnType<typeof getPublishingRepository>['getPublicationBySlug']>>>, slug: string) {
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://folio.site';
-  const pageUrl = `${baseUrl}/p/${slug}`;
+  const customHost = sanitizeDomainInput(publication.design?.customDomain || '');
+  const pageUrl = customHost ? `https://${customHost}` : `${baseUrl}/p/${slug}`;
   const basics = publication.profile.basics;
   const links = publication.profile.links;
+  const locales = publication.design?.locales?.filter(Boolean);
 
   const sameAs: string[] = [];
   if (links.github) sameAs.push(links.github.startsWith('http') ? links.github : `https://${links.github}`);
@@ -70,6 +81,7 @@ export function generatePortfolioJsonLd(publication: NonNullable<Awaited<ReturnT
     description: basics.about || undefined,
     url: pageUrl,
     sameAs: sameAs.length > 0 ? sameAs : undefined,
+    knowsLanguage: locales && locales.length > 0 ? locales : undefined,
   };
 
   if (publication.profile.skills && publication.profile.skills.length > 0) {
@@ -86,6 +98,7 @@ export function generatePortfolioJsonLd(publication: NonNullable<Awaited<ReturnT
   return {
     '@context': 'https://schema.org',
     '@type': 'ProfilePage',
+    inLanguage: publication.design?.defaultLocale || locales?.[0] || 'en',
     mainEntity: person,
     dateModified: publication.updatedAt || undefined,
   };

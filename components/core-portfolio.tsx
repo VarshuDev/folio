@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { SECTION_LABELS, type DesignConfig, type ProfileDocument, type SectionKey, type TemplateId, type Project } from '@/lib/profile-schema';
+import { SECTION_LABELS, getLocalizedSectionLabel, type DesignConfig, type ProfileDocument, type SectionKey, type TemplateId, type Project } from '@/lib/profile-schema';
 import { GitHubStatsBadge } from './github-stats-badge';
 import { CaseStudyProvider, useCaseStudy } from './case-study-provider';
 import { ProjectImage } from './project-image';
@@ -53,7 +53,10 @@ function hasContent(key: SectionKey, profile: ProfileDocument) {
   return Boolean(profile.links.email || safeExternalUrl(profile.links.github) || safeExternalUrl(profile.links.linkedin) || profile.links.other.some((link) => safeExternalUrl(link.url)));
 }
 
-function sectionLabel(section: SectionKey, templateId: CoreTemplateId) {
+function sectionLabel(section: SectionKey, templateId: CoreTemplateId, locale = 'en') {
+  if (locale && locale.toLowerCase().split('-')[0] !== 'en') {
+    return getLocalizedSectionLabel(section, locale);
+  }
   if (section === 'projects') return templateId === 'editorial' ? 'Projects' : 'Work';
   if (section === 'contact') return 'Links';
   return SECTION_LABELS.find((item) => item.key === section)?.label ?? section;
@@ -122,10 +125,10 @@ function ContactLinks({ profile, className }: { profile: ProfileDocument; classN
   </div>;
 }
 
-function CoreSection({ section, profile, templateId }: { section: SectionKey; profile: ProfileDocument; templateId: CoreTemplateId }) {
+function CoreSection({ section, profile, templateId, locale = 'en' }: { section: SectionKey; profile: ProfileDocument; templateId: CoreTemplateId; locale?: string }) {
   const id = sectionAnchorId(templateId, section);
   const titleId = sectionTitleId(templateId, section);
-  const title = sectionLabel(section, templateId);
+  const title = sectionLabel(section, templateId, locale);
   const role = profile.basics.role && profile.basics.role !== profile.learning ? profile.basics.role : '';
 
   if (section === 'projects') {
@@ -144,7 +147,7 @@ function CoreSection({ section, profile, templateId }: { section: SectionKey; pr
                 </div>
               </div>
               {project.description && <p>{project.description}</p>}
-              {project.imageUrl && (
+              {(project.embedUrl || project.imageUrl) && (
                 <ProjectImage
                   project={project}
                   aspectRatio="16 / 9"
@@ -300,9 +303,9 @@ function CoreSection({ section, profile, templateId }: { section: SectionKey; pr
   </section>;
 }
 
-function ContentsLinks({ sections, templateId, className = '' }: { sections: SectionKey[]; templateId: CoreTemplateId; className?: string }) {
+function ContentsLinks({ sections, templateId, className = '', locale = 'en' }: { sections: SectionKey[]; templateId: CoreTemplateId; className?: string; locale?: string }) {
   return <nav className={className} aria-label={templateId === 'editorial' ? 'Contents' : 'Portfolio sections'}>
-    {sections.map((section) => <a href={`#${sectionAnchorId(templateId, section)}`} key={section}>{sectionLabel(section, templateId)}</a>)}
+    {sections.map((section) => <a href={`#${sectionAnchorId(templateId, section)}`} key={section}>{sectionLabel(section, templateId, locale)}</a>)}
   </nav>;
 }
 
@@ -313,7 +316,7 @@ function EmptyPage() {
   </section>;
 }
 
-export function CorePortfolio({ profile, design }: { profile: ProfileDocument; design: DesignConfig }) {
+export function CorePortfolio({ profile, design, locale = 'en' }: { profile: ProfileDocument; design: DesignConfig; locale?: string }) {
   const templateId = design.templateId as CoreTemplateId;
   const name = profile.basics.name || 'Your name';
   const role = profile.basics.role && profile.basics.role !== profile.learning ? profile.basics.role : '';
@@ -338,14 +341,14 @@ export function CorePortfolio({ profile, design }: { profile: ProfileDocument; d
         <div className="core-minimal-shell">
           <header className="core-minimal-header" id={id}>
             <a className="core-minimal-wordmark" href={`#${id}`}>{name}</a>
-            <ContentsLinks sections={navSections} templateId={templateId} className="core-minimal-nav"/>
+            <ContentsLinks sections={navSections} templateId={templateId} className="core-minimal-nav" locale={locale}/>
           </header>
           <section className="core-minimal-hero" aria-labelledby="core-minimal-title">
             <h1 id="core-minimal-title">{name}</h1>
             {intro && <p>{intro}</p>}
           </section>
           <div className="core-minimal-sections">
-            {sections.length > 0 ? sections.map((section) => <CoreSection section={section} profile={profile} templateId={templateId} key={section}/>) : <EmptyPage/>}
+            {sections.length > 0 ? sections.map((section) => <CoreSection section={section} profile={profile} templateId={templateId} locale={locale} key={section}/>) : <EmptyPage/>}
           </div>
           <footer className="core-minimal-footer">folio</footer>
         </div>
@@ -372,12 +375,12 @@ export function CorePortfolio({ profile, design }: { profile: ProfileDocument; d
               <nav className="core-editorial-contents" aria-label="Contents">
                 <h2>Contents</h2>
                 <ol>{navSections.map((section, index) => <li key={section}>
-                  <a href={`#${sectionAnchorId(templateId, section)}`}><span>{String(index + 1).padStart(2, '0')}</span>{sectionLabel(section, templateId)}</a>
+                  <a href={`#${sectionAnchorId(templateId, section)}`}><span>{String(index + 1).padStart(2, '0')}</span>{sectionLabel(section, templateId, locale)}</a>
                 </li>)}</ol>
               </nav>
             </aside>
             <div className="core-editorial-sections">
-              {sections.length > 0 ? sections.map((section) => <CoreSection section={section} profile={profile} templateId={templateId} key={section}/>) : <EmptyPage/>}
+              {sections.length > 0 ? sections.map((section) => <CoreSection section={section} profile={profile} templateId={templateId} locale={locale} key={section}/>) : <EmptyPage/>}
             </div>
           </div>
           <footer className="core-editorial-footer">folio</footer>
@@ -394,14 +397,14 @@ export function CorePortfolio({ profile, design }: { profile: ProfileDocument; d
             <a className="core-project-wordmark" href={`#${id}`}>{name}</a>
             {navSections.includes('projects') && <a className="core-project-work-shortcut" href={`#${sectionAnchorId(templateId, 'projects')}`} aria-label="Jump to Work section">Jump to Work <span aria-hidden="true">↓</span></a>}
           </div>
-          <ContentsLinks sections={navSections} templateId={templateId} className="core-project-nav"/>
+          <ContentsLinks sections={navSections} templateId={templateId} className="core-project-nav" locale={locale}/>
         </header>
         <section className="core-project-hero" aria-labelledby="core-project-title">
           <h1 id="core-project-title">{name}</h1>
           {intro && <p>{intro}</p>}
         </section>
         <div className="core-project-sections">
-          {sections.length > 0 ? sections.map((section) => <CoreSection section={section} profile={profile} templateId={templateId} key={section}/>) : <EmptyPage/>}
+          {sections.length > 0 ? sections.map((section) => <CoreSection section={section} profile={profile} templateId={templateId} locale={locale} key={section}/>) : <EmptyPage/>}
         </div>
         <footer className="core-project-footer">folio</footer>
       </div>

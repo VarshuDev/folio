@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ProjectSchema } from '@/lib/profile-schema';
-import { detectEmbedProvider } from '@/components/project-embed-player';
+import { ProjectSchema, createDefaultDesign, createEmptyProfile } from '@/lib/profile-schema';
+import { detectEmbedProvider } from '@/lib/projects/embeds';
+import { resolveProjectImageAlt } from '@/components/project-image';
+import { validatePublishableDraft } from '@/lib/publishing/validation';
 
 test('ProjectSchema: supports optional embedUrl and embedType with backward compatibility', () => {
   // 1. Existing project without embed fields parses cleanly
@@ -114,4 +116,91 @@ test('detectEmbedProvider: correctly detects provider and generates embed src', 
   assert.equal(detectEmbedProvider(''), null);
   assert.equal(detectEmbedProvider(null), null);
   assert.equal(detectEmbedProvider('not-a-valid-url'), null);
+});
+
+test('resolveProjectImageAlt: prioritizes custom imageAlt over title fallback', () => {
+  assert.equal(
+    resolveProjectImageAlt({ imageAlt: 'Architecture flowchart', title: 'Log Engine' }),
+    'Architecture flowchart'
+  );
+  assert.equal(
+    resolveProjectImageAlt({ imageAlt: '   ', title: 'Log Engine' }),
+    'Log Engine screenshot'
+  );
+  assert.equal(
+    resolveProjectImageAlt({ imageAlt: undefined, title: '' }),
+    'Project screenshot'
+  );
+});
+
+test('validatePublishableDraft: rejects unsafe embedUrl, imageUrl, and recommendation links', () => {
+  const baseProfile = createEmptyProfile();
+  baseProfile.basics.name = 'Taylor Kim';
+  const design = createDefaultDesign();
+
+  // 1. Unsafe embedUrl blocked
+  const badEmbedProfile = {
+    ...baseProfile,
+    projects: [
+      {
+        id: 'p1',
+        title: 'Demo',
+        description: 'Demo project',
+        tools: 'React',
+        link: '',
+        embedUrl: 'javascript:alert(1)',
+      },
+    ],
+  };
+  const badEmbedResult = validatePublishableDraft(badEmbedProfile, design, 'taylor-kim');
+  assert.equal(badEmbedResult.ok, false);
+  if (!badEmbedResult.ok) assert.equal(badEmbedResult.code, 'invalid_links');
+
+  // 2. Unsafe imageUrl blocked (while allowing safe root-relative /image.png)
+  const badImgProfile = {
+    ...baseProfile,
+    projects: [
+      {
+        id: 'p1',
+        title: 'Demo',
+        description: 'Demo project',
+        tools: 'React',
+        link: '',
+        imageUrl: 'data:text/html,<script>alert(1)</script>',
+      },
+    ],
+  };
+  const badImgResult = validatePublishableDraft(badImgProfile, design, 'taylor-kim');
+  assert.equal(badImgResult.ok, false);
+
+  const safeRelativeImgProfile = {
+    ...baseProfile,
+    projects: [
+      {
+        id: 'p1',
+        title: 'Demo',
+        description: 'Demo project',
+        tools: 'React',
+        link: '',
+        imageUrl: '/screenshots/demo.png',
+      },
+    ],
+  };
+  assert.equal(validatePublishableDraft(safeRelativeImgProfile, design, 'taylor-kim').ok, true);
+
+  // 3. Unsafe recommendation link blocked
+  const badRecProfile = {
+    ...baseProfile,
+    recommendations: [
+      {
+        id: 'r1',
+        author: 'Mentor',
+        role: 'Lead',
+        company: 'Acme',
+        text: 'Great engineer to work with across every sprint.',
+        link: 'javascript:void(0)',
+      },
+    ],
+  };
+  assert.equal(validatePublishableDraft(badRecProfile, design, 'taylor-kim').ok, false);
 });
